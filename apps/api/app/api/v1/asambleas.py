@@ -14,6 +14,7 @@ from app.api.deps import DbSession, TenantCtx
 from app.api.v1.documents import _enqueue_ingestion
 from app.core.rate_limit import PORTAL_WRITES_PER_MINUTE as LIMITE
 from app.core.rate_limit import enforce
+from app.models import Document
 from app.schemas.asambleas import (
     AbrirIn,
     AsambleaIn,
@@ -24,11 +25,14 @@ from app.schemas.asambleas import (
     ConvocarIn,
     PuntoIn,
     PuntoUpdate,
+    RedaccionIn,
+    RedactarIn,
     VotoPortalIn,
     VotoSalaIn,
 )
-from app.schemas.asambleas_out import AsambleaDetalle, AsambleaResumen
-from app.services.asambleas import acta, consultas
+from app.schemas.asambleas_out import AsambleaDetalle, AsambleaResumen, PuntoRedaccionOut, RedaccionOut
+from app.services.asambleas import acta, consultas, redaccion
+from app.services.asambleas import dominio as d
 from app.services.asambleas import servicio as s
 from app.workers.celery_app import celery_app
 
@@ -203,3 +207,53 @@ async def guardar_acta(asamblea_id: uuid.UUID, ctx: TenantCtx, db: DbSession) ->
     doc = await acta.guardar_en_documentos(db, ctx, a, pdf)
     await _enqueue_ingestion(db, ctx, doc)  # hace commit y encola la ingesta
     return await _detalle(db, ctx, asamblea_id)
+
+
+# --- Borrador del acta desde la grabación transcrita -----------------------------------------------
+
+
+async def _redaccion_out(db: DbSession, ctx: TenantCtx, asamblea_id: uuid.UUID) -> RedaccionOut | None:
+    r = await redaccion.obtener(db, ctx, asamblea_id)
+    if r is None:
+        return None
+    a = await s.obtener(db, ctx, asamblea_id)
+    grabacion = await db.get(Document, r.grabacion_document_id)
+    return RedaccionOut(
+        estado=r.estado,
+        error=r.error,
+        grabacion_document_id=r.grabacion_document_id,
+        grabacion_titulo=grabacion.title if grabacion else None,
+        puntos=[PuntoRedaccionOut(**p) for p in r.puntos],
+        proposiciones=r.proposiciones,
+        observaciones=r.observaciones,
+        avisos=r.avisos,
+        modelo=r.modelo,
+        generada_at=r.generada_at,
+        editada_at=r.editada_at,
+        editable=a.acta_document_id is None and ctx.role in d.PUEDE_GESTIONAR,
+    )
+
+
+@router.get("/{asamblea_id}/redaccion", response_model=RedaccionOut | None)
+async def ver_redaccion(asamblea_id: uuid.UUID, ctx: TenantCtx, db: DbSession) -> RedaccionOut | None:
+    return await _redaccion_out(db, ctx, asamblea_id)
+
+
+@router.post("/{asamblea_id}/redaccion/generar", response_model=RedaccionOut, status_code=status.HTTP_202_ACCEPTED)
+async def generar_redaccion(asamblea_id: uuid.UUID, body: RedactarIn, ctx: TenantCtx, db: DbSession) -> RedaccionOut:
+    """Redacta con IA el borrador del acta desde la grabación (tarea en segundo plano)."""
+    await redaccion.iniciar(db, ctx, asamblea_id, body.grabacion_document_id)
+    await db.commit()
+    await run_in_threadpool(celery_app.send_task, redaccion.REDACTAR_TASK, args=[str(ctx.tenant_id), str(asamblea_id)])
+    out = await _redaccion_out(db, ctx, asamblea_id)
+    assert out is not None
+    return out
+
+
+@router.put("/{asamblea_id}/redaccion", response_model=RedaccionOut)
+async def editar_redaccion(asamblea_id: uuid.UUID, body: RedaccionIn, ctx: TenantCtx, db: DbSession) -> RedaccionOut:
+    await redaccion.editar(db, ctx, asamblea_id, body)
+    await db.commit()
+    out = await _redaccion_out(db, ctx, asamblea_id)
+    assert out is not None
+    return out

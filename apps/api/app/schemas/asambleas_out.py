@@ -104,3 +104,25 @@ class AsambleaDetalle(AsambleaResumen):
     soy_votante: bool  # el usuario figura como propietario con cuenta en el padrón
     puede_asistir_portal: bool
     votaron: list[uuid.UUID]  # personal: unidades que ya votaron el punto abierto
+
+
+class PuntoRedaccionOut(BaseModel):
+    punto_id: uuid.UUID
+    desarrollo: str
+    conclusion: str
+    inicio_segundos: int | None = None
+
+
+class RedaccionOut(BaseModel):
+    estado: str  # GENERANDO | LISTA | ERROR
+    error: str | None
+    grabacion_document_id: uuid.UUID
+    grabacion_titulo: str | None
+    puntos: list[PuntoRedaccionOut]
+    proposiciones: str | None
+    observaciones: str | None
+    avisos: list[str]
+    modelo: str | None
+    generada_at: datetime | None
+    editada_at: datetime | None
+    editable: bool  # False cuando el acta ya está en Documentos o para el Consejo (solo lectura)

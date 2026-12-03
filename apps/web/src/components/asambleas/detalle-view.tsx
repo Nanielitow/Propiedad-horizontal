@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import useSWR from "swr";
 
 import { Campo, textareaClase } from "@/components/activos/comunes";
+import { RedaccionActa } from "@/components/asambleas/redaccion-acta";
 import { PageHeader } from "@/components/layout/page-header";
 import { useTenant } from "@/components/layout/tenant-context";
 import { campoClase, Etiqueta, mensajeError, MotivoDialog, Seccion, SinAcceso } from "@/components/recaudos/comunes";
@@ -206,6 +207,8 @@ export function AsambleaDetalleView({ asambleaId }: { asambleaId: string }) {
             </ol>
           )}
         </Seccion>
+
+        {a.estado === "CERRADA" && (gestiona || tenant.role === "CONSEJO") && <RedaccionActa a={a} gestiona={gestiona} />}
 
         {!residente && a.estado !== "PROGRAMADA" && a.estado !== "CANCELADA" && <PadronPanel a={a} registra={registra && a.estado === "EN_CURSO"} accion={accion} ocupado={ocupado} />}
 

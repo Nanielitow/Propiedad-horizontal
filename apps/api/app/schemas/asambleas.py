@@ -111,3 +111,20 @@ class CerrarIn(_Base):
 
 class CancelarIn(_Base):
     motivo: Annotated[str, Field(min_length=10, max_length=1000)]
+
+
+# --- Redacción del acta desde la grabación (migración 0014) -----------------------------------------
+class RedactarIn(_Base):
+    grabacion_document_id: uuid.UUID
+
+
+class PuntoRedaccionIn(_Base):
+    punto_id: uuid.UUID
+    desarrollo: Annotated[str, Field(max_length=20000)] = ""
+    conclusion: Annotated[str, Field(max_length=4000)] = ""
+
+
+class RedaccionIn(_Base):
+    puntos: Annotated[list[PuntoRedaccionIn], Field(max_length=200)]
+    proposiciones: Annotated[str, Field(max_length=20000)] | None = None
+    observaciones: Annotated[str, Field(max_length=8000)] | None = None

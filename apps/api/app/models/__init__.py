@@ -13,7 +13,14 @@ from app.models.activo import (
     RecomendacionTecnica,
     Reprogramacion,
 )
-from app.models.asamblea import Asamblea, AsistenciaAsamblea, PadronAsamblea, PuntoAsamblea, VotoAsamblea
+from app.models.asamblea import (
+    Asamblea,
+    AsistenciaAsamblea,
+    PadronAsamblea,
+    PuntoAsamblea,
+    RedaccionActa,
+    VotoAsamblea,
+)
 from app.models.base import Base
 from app.models.cartera import (
     AjusteCartera,
@@ -70,6 +77,7 @@ __all__ = [
     "AsistenciaAsamblea",
     "PadronAsamblea",
     "PuntoAsamblea",
+    "RedaccionActa",
     "VotoAsamblea",
     "AuditoriaPortal",
     "Circular",

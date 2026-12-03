@@ -127,3 +127,27 @@ class VotoAsamblea(UUIDPk, Base):
     emitido_por_id: Mapped[uuid.UUID | None]
     desde_portal: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(**_DB)
+
+
+class RedaccionActa(Base):
+    """Texto del acta redactado desde la grabación transcrita (migración 0014). Editable hasta
+    que el acta se guarda en Documentos; las cifras oficiales no salen de aquí."""
+
+    __tablename__ = "asamblea_redacciones"
+    __mapper_args__ = _EAGER
+
+    asamblea_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    tenant_id: Mapped[uuid.UUID]
+    grabacion_document_id: Mapped[uuid.UUID]
+    estado: Mapped[str] = mapped_column(default="GENERANDO")
+    error: Mapped[str | None]
+    puntos: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    proposiciones: Mapped[str | None]
+    observaciones: Mapped[str | None]
+    avisos: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    modelo: Mapped[str | None]
+    generada_at: Mapped[datetime | None]
+    editada_at: Mapped[datetime | None]
+    editada_por_id: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = mapped_column(**_DB)
+    updated_at: Mapped[datetime] = mapped_column(**_DB_ALWAYS)

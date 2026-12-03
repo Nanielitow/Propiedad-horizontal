@@ -66,3 +66,36 @@ Migración 0011: `asamblea_presentes()` y `asamblea_votos_punto()` (SECURITY DEF
 - **Sala** (`/asambleas/{id}`): se actualiza sola cada 4 segundos mientras está en curso. Muestra el **quórum en vivo** con una barra y la marca del 50 %, el **orden del día** con las acciones de cada punto (abrir y cerrar la votación, marcar un punto informativo como tratado con su conclusión), los **resultados por opción** con la línea del 70 % en las de mayoría calificada, el registro de **votos en la sala** (unidades presentes a las que les falta votar, con un botón por opción) y el **padrón** con filtro presentes/ausentes, mora informativa, registro de asistencia de propietario o apoderado y retiro. Una vez cerrada: **Acta en PDF** y **Guardar acta en Documentos**.
 - **Residente:** ve la convocatoria y cómo participar, registra su asistencia (virtual o mixta), vota por todas sus unidades presentes con un botón por opción (aviso de que el voto no se cambia) y ve el resultado con su voto.
 - **E2E** (Playwright, `scratchpad/e2e/asambleas.mjs`): admin, recepción y residente en el celular, de la instalación al acta guardada, sin errores.
+
+### Fase 4: grabación y borrador del acta con IA (hecha)
+
+1. **Grabación:** el administrador sube el audio de la asamblea en *Documentos* (mp3, m4a, wav, ogg…,
+   hasta 50 MB). Se transcribe solo (`services/transcription`): ffmpeg lo parte en tramos de 10 min,
+   Gemini transcribe cada tramo con marcas de tiempo y hablantes, y cada tramo queda como una
+   "página" del documento. Así entra al buscador con citas, como un PDF.
+2. **Borrador:** con la asamblea **cerrada**, en el detalle de la asamblea → *Redacción del acta con
+   IA* → elegir la grabación → *Generar borrador* (tarea `asambleas.redactar_acta`). La IA recibe el
+   orden del día, el **resultado oficial** de cada votación y la transcripción, y redacta desarrollo y
+   conclusión por punto, proposiciones y varios, y avisos.
+3. **Verificación (código):** los puntos que no aparecen en la grabación y los porcentajes que no
+   están ni en el audio ni en el resultado oficial se señalan como avisos. Cada punto guarda el minuto
+   donde empieza (*Escuchar desde…* abre el audio ahí).
+4. **Revisión:** el secretario corrige el texto y guarda. El acta en PDF lo incluye; las cifras de
+   quórum y votaciones siguen saliendo del sistema, nunca de la IA.
+5. **Cierre:** al guardar el acta en Documentos la redacción queda fija (trigger de la migración 0014).
+
+Datos: tabla `asamblea_redacciones` (migración 0014), una fila por asamblea; RLS: ADMIN edita,
+CONSEJO lee, el residente no ve borradores. La asamblea cerrada sigue siendo inmutable: la redacción
+vive aparte precisamente para no tocar quórum, asistencia ni votos.
+
+**Datos personales (Ley 1581):** la voz es un dato personal. La pantalla recuerda avisar al inicio de
+la reunión que se graba y para qué. **Pendiente para el abogado** (no se cambió la política vigente,
+que exigiría nueva aceptación de todos): cláusula sugerida para la próxima versión de la política y
+del contrato de transmisión de datos:
+
+> *Grabaciones de reuniones.* Cuando la copropiedad decida grabar sus asambleas o reuniones del
+> consejo, PH Gestión, como encargado, almacena el audio y su transcripción automática con la única
+> finalidad de servir de soporte para la elaboración del acta. La transcripción se realiza con un
+> proveedor de inteligencia artificial que no usa los datos para entrenar sus modelos. La copropiedad,
+> como responsable, informa a los asistentes al inicio de la reunión que esta se graba. El audio puede
+> eliminarse desde el módulo de Documentos en cualquier momento.

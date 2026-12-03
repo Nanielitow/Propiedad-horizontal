@@ -16,7 +16,15 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Asamblea, AsistenciaAsamblea, Document, PadronAsamblea, PuntoAsamblea, Tenant
+from app.models import (
+    Asamblea,
+    AsistenciaAsamblea,
+    Document,
+    PadronAsamblea,
+    PuntoAsamblea,
+    RedaccionActa,
+    Tenant,
+)
 from app.models.enums import (
     AccessLevel,
     DocumentCategory,
@@ -69,6 +77,11 @@ def _pct(v: Decimal, total: Decimal) -> str:
     return f"{(v / total * 100):.2f}".replace(".", ",") if total else "0,00"
 
 
+def _parrafos(texto: str | None) -> list[str]:
+    """Un párrafo por línea (el secretario separa con saltos de línea)."""
+    return [f"<p>{escape(x.strip())}</p>" for x in (texto or "").splitlines() if x.strip()]
+
+
 def _fecha(dt: object) -> str:
     local = dt.astimezone(TZ)  # type: ignore[attr-defined]
     return f"{local.day} de {MESES[local.month - 1]} de {local.year}"
@@ -100,6 +113,10 @@ async def generar_pdf(db: AsyncSession, a: Asamblea) -> bytes:
     fin = a.cerrada_at.astimezone(TZ) if a.cerrada_at else None
     copropiedad = tenant.name if tenant else ""
     q = d.Quorum(presente_max, total, len(unicas), len(padron), a.convocatoria)
+    # Texto redactado desde la grabación (si hay un borrador listo); las cifras siguen saliendo del sistema
+    red = await db.get(RedaccionActa, a.id)
+    red = red if red is not None and red.estado == "LISTA" else None
+    texto = {p["punto_id"]: p for p in red.puntos} if red else {}
 
     partes = [
         f"<h1>Acta N.º {a.consecutivo:03d} · Asamblea general {a.tipo.value.lower()}</h1>",
@@ -114,6 +131,11 @@ async def generar_pdf(db: AsyncSession, a: Asamblea) -> bytes:
         f"coeficientes de copropiedad ({len(apoderados)} por medio de apoderado{'s' if len(apoderados) != 1 else ''}"
         f"{f'; {virtuales} de forma virtual' if virtuales else ''}). {escape(q.mensaje)}.</p>",
         f"<p>Presidente de la asamblea: <b>{escape(a.presidente or '')}</b>. Secretario: <b>{escape(a.secretario or '')}</b>.</p>",
+        *(
+            ["<p>La reunión fue grabada en audio; la grabación se conserva como soporte de esta acta.</p>"]
+            if red
+            else []
+        ),
         "<h2>Orden del día</h2>",
         "<p>" + "<br/>".join(f"{p.orden}. {escape(p.titulo)}" for p in puntos) + "</p>",
         "<h2>Desarrollo</h2>",
@@ -122,6 +144,8 @@ async def generar_pdf(db: AsyncSession, a: Asamblea) -> bytes:
         partes.append(f"<p><b>{p.orden}. {escape(p.titulo)}</b></p>")
         if p.descripcion:
             partes.append(f"<p>{escape(p.descripcion)}</p>")
+        redactado = texto.get(str(p.id), {})
+        partes += _parrafos(redactado.get("desarrollo"))
         if p.tipo == TipoPunto.VOTACION and p.resultado:
             r = p.resultado
             partes.append(
@@ -135,10 +159,13 @@ async def generar_pdf(db: AsyncSession, a: Asamblea) -> bytes:
             partes.append(
                 f"<table><tr><th>Opción</th><th class='num'>Unidades</th><th class='num'>% del conjunto</th></tr>{filas}</table>"
             )
-        if p.conclusion:
-            partes.append(f"<p><i>{escape(p.conclusion)}</i></p>")
-    if a.observaciones:
-        partes += ["<h2>Observaciones</h2>", f"<p>{escape(a.observaciones)}</p>"]
+        if conclusion := (redactado.get("conclusion") or p.conclusion):
+            partes.append(f"<p><i>{escape(conclusion)}</i></p>")
+    if red and red.proposiciones:
+        partes += ["<h2>Proposiciones y varios</h2>", *_parrafos(red.proposiciones)]
+    observaciones = [x for x in (a.observaciones, red.observaciones if red else None) if x]
+    if observaciones:
+        partes += ["<h2>Observaciones</h2>", *(t for x in observaciones for t in _parrafos(x))]
     # «p. m.» ya termina en punto: no se agrega otro
     partes.append(f"<p>Agotado el orden del día, se levantó la sesión{f' a las {fin:%I:%M %p}' if fin else '.'}</p>")
     partes.append("<h2>Asistencia</h2>")
@@ -192,6 +219,9 @@ async def guardar_en_documentos(db: AsyncSession, actor: Actor, a: Asamblea, pdf
     exigir(actor, d.PUEDE_GESTIONAR, "guardar el acta")
     if a.acta_document_id:
         raise ValidacionError("El acta de esta asamblea ya está en Documentos")
+    red = await db.get(RedaccionActa, a.id)
+    if red is not None and red.estado == "GENERANDO":
+        raise ValidacionError("Espere a que termine de generarse el borrador del acta")
     sha = hashlib.sha256(pdf).hexdigest()
     storage = get_storage()
     doc_id = uuid.uuid4()

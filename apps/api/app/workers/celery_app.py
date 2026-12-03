@@ -24,6 +24,7 @@ celery_app = Celery(
         "app.workers.tasks.portal",
         "app.workers.tasks.cuentas",
         "app.workers.tasks.respaldos",
+        "app.workers.tasks.asambleas",
     ],
 )
 
