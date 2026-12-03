@@ -2,7 +2,7 @@
 
 Flujo de subida (3 pasos, el archivo nunca pasa por la API):
   1. POST /uploads              -> crea el registro (UPLOADED) y devuelve URL PUT firmada
-  2. PUT <upload_url>           -> el navegador sube el PDF directo a S3/R2
+  2. PUT <upload_url>           -> el navegador sube el PDF o el audio directo a S3/R2
   3. POST /{id}/complete        -> la API verifica el objeto y encola la ingesta (QUEUED)
 """
 
@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import AdminCtx, DbSession, TenantContext, TenantCtx
 from app.core.config import get_settings
 from app.core.rate_limit import DEMO_UPLOADS_PER_IP_DAY, UPLOADS_PER_HOUR, enforce, enforce_demo
-from app.models import Document, ProcessingJob
+from app.models import Document, DocumentPage, ProcessingJob
 from app.models.enums import (
     PUBLIC_BY_DEFAULT,
     AccessLevel,
@@ -37,11 +37,13 @@ from app.schemas.document import (
     DriveImportResult,
     FileUrlResponse,
     JobOut,
+    TranscriptSegment,
     UploadRequest,
     UploadResponse,
 )
 from app.services import google_drive
 from app.services.storage.s3 import get_storage
+from app.services.transcription.audio import audio_mime, is_audio_mime, looks_like_audio
 from app.workers.celery_app import celery_app
 
 router = APIRouter(prefix="/tenants/{tenant_id}/documents", tags=["documents"])
@@ -122,8 +124,14 @@ async def create_upload(body: UploadRequest, ctx: AdminCtx, db: DbSession, reque
     settings = get_settings()
     if body.size_bytes > settings.max_upload_bytes:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"Máximo {settings.max_upload_mb} MB por archivo")
-    if not body.filename.lower().endswith(".pdf"):
-        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Solo se admiten archivos PDF")
+    if body.filename.lower().endswith(".pdf"):
+        mime, stored_name = PDF_MIME, "original.pdf"
+    elif mime := audio_mime(body.filename):
+        stored_name = "original" + PurePath(body.filename).suffix.lower()
+    else:
+        raise HTTPException(
+            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Solo se admiten archivos PDF o audios (mp3, m4a, wav, ogg…)"
+        )
 
     duplicate = await db.scalar(
         select(Document.id).where(
@@ -150,8 +158,8 @@ async def create_upload(body: UploadRequest, ctx: AdminCtx, db: DbSession, reque
         category=body.category,
         access_level=access,
         status=DocumentStatus.UPLOADED,
-        storage_key=storage.document_key(ctx.tenant_id, doc_id, "original.pdf"),
-        mime_type=PDF_MIME,
+        storage_key=storage.document_key(ctx.tenant_id, doc_id, stored_name),
+        mime_type=mime,
         size_bytes=body.size_bytes,
         sha256=body.sha256,
     )
@@ -164,8 +172,8 @@ async def create_upload(body: UploadRequest, ctx: AdminCtx, db: DbSession, reque
 
     return UploadResponse(
         document_id=doc_id,
-        upload_url=storage.presign_put(doc.storage_key, PDF_MIME),
-        headers={"Content-Type": PDF_MIME},
+        upload_url=storage.presign_put(doc.storage_key, mime),
+        headers={"Content-Type": mime},
         expires_in=settings.s3_presigned_ttl_seconds,
     )
 
@@ -300,12 +308,17 @@ async def complete_upload(document_id: uuid.UUID, ctx: AdminCtx, db: DbSession) 
         raise HTTPException(status.HTTP_409_CONFLICT, "El archivo aún no se ha subido a la URL firmada")
 
     # La URL firmada no puede limitar el tamaño: se valida aquí contra lo declarado
-    # y se comprueba la firma mágica %PDF- (no basta la extensión del nombre).
+    # y se comprueba la firma mágica (%PDF- o la de un audio): no basta la extensión.
     problem = None
     if size != doc.size_bytes:
         problem = f"Tamaño subido ({size}) distinto del declarado ({doc.size_bytes})"
-    elif not (await run_in_threadpool(storage.read_range, doc.storage_key, 0, 4)).startswith(b"%PDF-"):
-        problem = "El archivo no es un PDF"
+    else:
+        head = await run_in_threadpool(storage.read_range, doc.storage_key, 0, 15)
+        if is_audio_mime(doc.mime_type):
+            if not looks_like_audio(head):
+                problem = "El archivo no es un audio válido"
+        elif not head.startswith(b"%PDF-"):
+            problem = "El archivo no es un PDF"
     if problem:
         await run_in_threadpool(storage.delete, doc.storage_key)
         doc.status = DocumentStatus.FAILED
@@ -394,10 +407,25 @@ async def file_url(document_id: uuid.UUID, ctx: TenantCtx, db: DbSession, reques
     )
     await db.commit()
     return FileUrlResponse(
-        url=get_storage().presign_get(key, doc.original_filename),
+        url=get_storage().presign_get(key, doc.original_filename, doc.mime_type),
         expires_in=get_settings().s3_presigned_ttl_seconds,
         is_ocr_version=doc.ocr_storage_key is not None,
+        mime_type=doc.mime_type,
     )
+
+
+@router.get("/{document_id}/transcript", response_model=list[TranscriptSegment])
+async def transcript(document_id: uuid.UUID, ctx: TenantCtx, db: DbSession) -> list[TranscriptSegment]:
+    """Transcripción de un audio, por tramos. RLS ya limita qué documentos ve cada rol."""
+    doc = await _get_document(db, ctx, document_id)
+    if not is_audio_mime(doc.mime_type):
+        raise HTTPException(status.HTTP_409_CONFLICT, "El documento no es un audio")
+    rows = await db.execute(
+        select(DocumentPage.page_number, DocumentPage.text)
+        .where(DocumentPage.document_id == doc.id)
+        .order_by(DocumentPage.page_number)
+    )
+    return [TranscriptSegment(segment=n, text=t) for n, t in rows.all()]
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)

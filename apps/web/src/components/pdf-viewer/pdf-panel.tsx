@@ -22,6 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { api } from "@/lib/api";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
+import { AudioTranscript } from "./audio-transcript";
 import { usePdfViewer } from "./viewer-context";
 
 const PdfCanvas = dynamic(() => import("./pdf-canvas"), {
@@ -31,7 +32,7 @@ const PdfCanvas = dynamic(() => import("./pdf-canvas"), {
 
 // Las URLs firmadas duran 5 min; se reutilizan durante 4 para no pedir una por clic
 const URL_TTL_MS = 4 * 60 * 1000;
-const urlCache = new Map<string, { url: string; at: number }>();
+const urlCache = new Map<string, { url: string; mime: string; at: number }>();
 
 const ZOOM_STEPS = [0.75, 1, 1.25, 1.5, 2] as const;
 const MIN_ZOOM = ZOOM_STEPS[0];
@@ -43,22 +44,27 @@ function stepZoom(current: number, direction: 1 | -1): number {
 }
 
 function useSignedUrl(tenantId: string, documentId: string | undefined) {
-  const [state, setState] = useState<{ url: string | null; error: string | null }>({ url: null, error: null });
+  const [state, setState] = useState<{ url: string | null; mime: string | null; error: string | null }>({
+    url: null,
+    mime: null,
+    error: null,
+  });
   useEffect(() => {
     if (!documentId) return;
     const cached = urlCache.get(documentId);
     if (cached && Date.now() - cached.at < URL_TTL_MS) {
-      setState({ url: cached.url, error: null });
+      setState({ url: cached.url, mime: cached.mime, error: null });
       return;
     }
     let cancelled = false;
-    setState({ url: null, error: null });
-    api<{ url: string }>(`/tenants/${tenantId}/documents/${documentId}/file-url`)
-      .then(({ url }) => {
-        urlCache.set(documentId, { url, at: Date.now() });
-        if (!cancelled) setState({ url, error: null });
+    setState({ url: null, mime: null, error: null });
+    api<{ url: string; mime_type?: string }>(`/tenants/${tenantId}/documents/${documentId}/file-url`)
+      .then(({ url, mime_type }) => {
+        const mime = mime_type ?? 'application/pdf';
+        urlCache.set(documentId, { url, mime, at: Date.now() });
+        if (!cancelled) setState({ url, mime, error: null });
       })
-      .catch((e: Error) => !cancelled && setState({ url: null, error: e.message }));
+      .catch((e: Error) => !cancelled && setState({ url: null, mime: null, error: e.message }));
     return () => {
       cancelled = true;
     };
@@ -66,10 +72,19 @@ function useSignedUrl(tenantId: string, documentId: string | undefined) {
   return state;
 }
 
+/** Elige el visor según el tipo: audio transcrito o PDF. */
 function ViewerBody() {
   const { tenant } = useTenant();
   const { target, close } = usePdfViewer();
-  const { url, error } = useSignedUrl(tenant.tenant_id, target?.documentId);
+  const { url, mime, error } = useSignedUrl(tenant.tenant_id, target?.documentId);
+  if (target && url && mime?.startsWith("audio/")) {
+    return <AudioTranscript tenantId={tenant.tenant_id} target={target} url={url} onClose={close} />;
+  }
+  return <PdfBody url={url} error={error} />;
+}
+
+function PdfBody({ url, error }: { url: string | null; error: string | null }) {
+  const { target, close } = usePdfViewer();
   const [page, setPage] = useState(1);
   const [numPages, setNumPages] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);

@@ -8,6 +8,8 @@ export interface ViewerTarget {
   page: number;
   /** Texto del fragmento citado: se resalta en la página */
   highlight?: string;
+  /** Solo audios: segundo exacto donde empezar (p. ej. el minuto donde se trató un punto) */
+  seconds?: number;
 }
 
 interface ViewerContextValue {

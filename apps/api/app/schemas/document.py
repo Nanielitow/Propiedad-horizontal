@@ -47,6 +47,7 @@ class DocumentOut(BaseModel):
     access_level: AccessLevel
     status: DocumentStatus
     size_bytes: int
+    mime_type: str = "application/pdf"
     page_count: int | None
     is_scanned: bool | None
     error_message: str | None
@@ -61,6 +62,14 @@ class FileUrlResponse(BaseModel):
     url: str
     expires_in: int
     is_ocr_version: bool
+    mime_type: str = "application/pdf"
+
+
+class TranscriptSegment(BaseModel):
+    """Tramo de ~10 min de un audio transcrito; cada línea: "[hh:mm:ss] Hablante: texto"."""
+
+    segment: int
+    text: str
 
 
 # --- Importación desde Google Drive -------------------------------------------------

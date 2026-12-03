@@ -13,7 +13,7 @@ import logging
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePath
 from tempfile import TemporaryDirectory
 
 from sqlalchemy import delete, insert
@@ -29,6 +29,8 @@ from app.services.ingestion.extract import ExtractedPage, extract_pages
 from app.services.ingestion.ocr import ocr_pdf
 from app.services.llm.embeddings import EmbeddingConfigError, get_embedder
 from app.services.storage.s3 import get_storage
+from app.services.transcription import transcribe_audio
+from app.services.transcription.audio import is_audio_mime
 
 log = logging.getLogger(__name__)
 
@@ -81,18 +83,25 @@ def run_ingestion(job_id: uuid.UUID, tenant_id: uuid.UUID, document_id: uuid.UUI
         except EmbeddingConfigError as exc:
             raise PermanentIngestionError(f"Configuración de embeddings: {exc}") from exc
 
+        is_audio = is_audio_mime(doc.mime_type)
+        ocr_pages: set[int] = set()
         with TemporaryDirectory(prefix="ingest-") as tmp:
-            src = Path(tmp) / "original.pdf"
+            src = Path(tmp) / PurePath(doc.storage_key).name
             storage.download(doc.storage_key, src)
             if _sha256(src) != doc.sha256:
                 raise PermanentIngestionError("El sha256 del archivo no coincide con el declarado")
 
-            _step(db, job, "extract")
-            pages = extract_pages(src)
-            if not pages:
-                raise PermanentIngestionError("El PDF no tiene páginas")
+            if is_audio:
+                # Audio: cada tramo transcrito es una "página"; no hay OCR
+                _step(db, job, "transcribe")
+                pages = transcribe_audio(src, Path(tmp))
+            else:
+                _step(db, job, "extract")
+                pages = extract_pages(src)
+                if not pages:
+                    raise PermanentIngestionError("El PDF no tiene páginas")
+                ocr_pages = {p.page_number for p in pages if p.needs_ocr}
 
-            ocr_pages = {p.page_number for p in pages if p.needs_ocr}
             if ocr_pages:
                 _step(db, job, "ocr")
                 ocr_path = Path(tmp) / "ocr.pdf"
@@ -156,6 +165,7 @@ def run_ingestion(job_id: uuid.UUID, tenant_id: uuid.UUID, document_id: uuid.UUI
         job.result = {
             "pages": len(pages),
             "ocr_pages": sorted(ocr_pages),
+            **({"transcribed_segments": len(pages)} if is_audio else {}),
             "chunks": len(chunks),
             "tokens": sum(c.token_count for c in chunks),
             "embedding_model": embedder.model,

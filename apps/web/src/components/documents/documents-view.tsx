@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AudioLines,
   Eye,
   FileText,
   FolderOpen,
@@ -212,13 +213,17 @@ export function DocumentsView() {
                     <TableCell className="max-w-0 pl-4 sm:max-w-none">
                       <div className="flex items-center gap-3">
                         <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground">
-                          <FileText className="size-4" />
+                          {d.mime_type?.startsWith("audio/") ? <AudioLines className="size-4" /> : <FileText className="size-4" />}
                         </div>
                         <div className="min-w-0">
                           <p className="truncate font-medium">{d.title}</p>
                           <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                             {formatBytes(d.size_bytes)}
-                            {d.page_count ? ` · ${d.page_count} pág.` : ""}
+                            {d.mime_type?.startsWith("audio/")
+                              ? " · Audio transcrito"
+                              : d.page_count
+                                ? ` · ${d.page_count} pág.`
+                                : ""}
                             {d.is_scanned && (
                               <span className="inline-flex items-center gap-0.5" title="Documento escaneado: el texto se obtuvo con OCR">
                                 · <ScanText className="size-3" /> Escaneado

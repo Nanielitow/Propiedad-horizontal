@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     chat_model: str = "gpt-4.1-mini"
     extraction_model: str = "gpt-4.1-mini"
+    # Transcripción de audios (siempre Gemini; "" = usar extraction_model)
+    transcription_model: str = ""
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: int = 1536
     # Gemini 3: nivel de razonamiento interno del chat ("" = valor por defecto del modelo)

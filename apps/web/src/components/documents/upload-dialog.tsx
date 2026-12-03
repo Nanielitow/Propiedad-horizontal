@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, FileText, Loader2, Lock, Upload, UploadCloud, Users, X } from "lucide-react";
+import { AlertCircle, AudioLines, CheckCircle2, FileText, Loader2, Lock, Upload, UploadCloud, Users, X } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { useTenant } from "@/components/layout/tenant-context";
@@ -26,6 +26,11 @@ import { cn } from "@/lib/utils";
 
 const MAX_MB = 50;
 
+// Audios (asambleas, reuniones, notas de voz): se transcriben automáticamente
+const AUDIO_EXT = [".mp3", ".m4a", ".mp4", ".aac", ".wav", ".ogg", ".opus", ".oga", ".webm", ".flac"];
+const ACCEPT = ["application/pdf", ".pdf", "audio/*", ...AUDIO_EXT].join(",");
+const isAudio = (name: string) => AUDIO_EXT.some((ext) => name.toLowerCase().endsWith(ext));
+
 type ItemState =
   | { phase: "pending" }
   | { phase: "hashing" }
@@ -41,7 +46,7 @@ interface Item {
 }
 
 function validate(file: File): string | undefined {
-  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) return "Solo se admiten archivos PDF";
+  if (!file.name.toLowerCase().endsWith(".pdf") && !isAudio(file.name)) return "Solo PDF o audio (mp3, m4a, wav, ogg…)";
   if (file.size > MAX_MB * 1024 * 1024) return `Supera el máximo de ${MAX_MB} MB`;
   return undefined;
 }
@@ -145,7 +150,8 @@ export function UploadDialog({
           <DialogTitle>Subir documentos</DialogTitle>
           <DialogDescription>
             Los archivos se procesan automáticamente (incluido el reconocimiento de texto en documentos escaneados) y
-            quedan disponibles en el buscador en unos segundos.
+            quedan disponibles en el buscador en unos segundos. Los audios de asambleas o reuniones se transcriben solos
+            (unos minutos por cada hora de grabación).
           </DialogDescription>
         </DialogHeader>
 
@@ -171,13 +177,13 @@ export function UploadDialog({
               )}
             >
               <UploadCloud className="size-7 text-muted-foreground" />
-              <span className="mt-2 text-sm font-medium">Arrastre los PDF aquí o haga clic para elegirlos</span>
-              <span className="mt-0.5 text-xs text-muted-foreground">Hasta {MAX_MB} MB por archivo</span>
+              <span className="mt-2 text-sm font-medium">Arrastre PDF o audios aquí, o haga clic para elegirlos</span>
+              <span className="mt-0.5 text-xs text-muted-foreground">Hasta {MAX_MB} MB por archivo (unas 3 horas de audio en mp3)</span>
             </button>
             <input
               ref={inputRef}
               type="file"
-              accept="application/pdf,.pdf"
+              accept={ACCEPT}
               multiple
               hidden
               onChange={(e) => {
@@ -190,7 +196,10 @@ export function UploadDialog({
               <ul className="max-h-36 space-y-1.5 overflow-y-auto">
                 {items.map((item) => (
                   <li key={item.file.name + item.file.size} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
-                    <FileText className={cn("size-4 shrink-0", item.invalid ? "text-destructive" : "text-muted-foreground")} />
+                    {(() => {
+                      const Icon = isAudio(item.file.name) ? AudioLines : FileText;
+                      return <Icon className={cn("size-4 shrink-0", item.invalid ? "text-destructive" : "text-muted-foreground")} />;
+                    })()}
                     <span className="min-w-0 flex-1 truncate">{item.file.name}</span>
                     <span className={cn("text-xs", item.invalid ? "text-destructive" : "text-muted-foreground")}>
                       {item.invalid ?? formatBytes(item.file.size)}
@@ -272,7 +281,7 @@ export function UploadDialog({
                   id="doc-title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder={valid[0]?.file.name.replace(/\.pdf$/i, "")}
+                  placeholder={valid[0]?.file.name.replace(/\.[a-z0-9]+$/i, "")}
                   maxLength={255}
                 />
               </div>

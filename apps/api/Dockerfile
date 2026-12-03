@@ -11,10 +11,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TIKTOKEN_CACHE_DIR=/opt/tiktoken \
     PATH="/opt/venv/bin:$PATH"
 
-# Dependencias de sistema para OCR (ocrmypdf -> tesseract + ghostscript)
+# Dependencias de sistema: OCR (ocrmypdf -> tesseract + ghostscript) y transcripción de audios (ffmpeg)
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      tesseract-ocr tesseract-ocr-spa ghostscript \
+      tesseract-ocr tesseract-ocr-spa ghostscript ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 
 # Cliente de PostgreSQL 18 (la versión de Neon) para los respaldos diarios: pg_dump y pg_restore

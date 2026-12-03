@@ -15,7 +15,7 @@ log = logging.getLogger(__name__)
 MAX_RETRIES = 3
 
 
-@celery_app.task(bind=True, max_retries=MAX_RETRIES, soft_time_limit=900, time_limit=960)
+@celery_app.task(bind=True, max_retries=MAX_RETRIES, soft_time_limit=1800, time_limit=1860)
 def ingest_document(self: Task, job_id: str, tenant_id: str, document_id: str) -> None:
     ids = (uuid.UUID(job_id), uuid.UUID(tenant_id), uuid.UUID(document_id))
     try:

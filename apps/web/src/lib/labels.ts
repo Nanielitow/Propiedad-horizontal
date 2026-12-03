@@ -70,6 +70,7 @@ export const STEP_LABEL: Record<string, string> = {
   download: "Preparando archivo",
   extract: "Leyendo el texto",
   ocr: "Reconociendo texto escaneado",
+  transcribe: "Transcribiendo el audio",
   chunking: "Organizando el contenido",
   embedding: "Indexando para el buscador",
   saving: "Guardando",

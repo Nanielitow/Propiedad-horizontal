@@ -6,7 +6,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { STATUS, STEP_LABEL } from "@/lib/labels";
 import type { DocumentItem } from "@/lib/types";
 
+// "transcribe" (audios) ocupa el lugar de "extract"/"ocr"
 const STEP_ORDER = ["download", "extract", "ocr", "chunking", "embedding", "saving", "done"];
+const STEP_ALIAS: Record<string, string> = { transcribe: "ocr" };
 
 export function StatusCell({ doc }: { doc: DocumentItem }) {
   const { status, job } = doc;
@@ -35,7 +37,7 @@ export function StatusCell({ doc }: { doc: DocumentItem }) {
   if (status === "QUEUED" || status === "PROCESSING") {
     const step = job?.current_step ?? null;
     const retrying = job?.status === "RETRYING";
-    const index = step ? STEP_ORDER.indexOf(step) : -1;
+    const index = step ? STEP_ORDER.indexOf(STEP_ALIAS[step] ?? step) : -1;
     const percent = status === "QUEUED" || index < 0 ? 5 : Math.round(((index + 1) / STEP_ORDER.length) * 100);
     return (
       <div className="w-44">

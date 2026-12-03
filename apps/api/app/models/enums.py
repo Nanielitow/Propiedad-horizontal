@@ -45,6 +45,7 @@ class DocumentStatus(StrEnum):
 class ExtractionMethod(StrEnum):
     NATIVE = "NATIVE"
     OCR = "OCR"
+    TRANSCRIPTION = "TRANSCRIPTION"  # audio transcrito: cada página es un tramo de ~10 min
 
 
 class JobType(StrEnum):

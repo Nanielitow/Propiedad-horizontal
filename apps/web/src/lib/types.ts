@@ -51,6 +51,8 @@ export interface DocumentItem {
   access_level: AccessLevel;
   status: DocStatus;
   size_bytes: number;
+  /** "application/pdf" o "audio/…" (audios transcritos: cada página es un tramo de 10 min) */
+  mime_type: string;
   page_count: number | null;
   is_scanned: boolean | null;
   error_message: string | null;
