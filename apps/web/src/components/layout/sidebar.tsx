@@ -36,6 +36,7 @@ import {
   FileBarChart,
   Wallet,
   KeyRound,
+  BookOpen,
   ShieldCheck,
   UserCog,
   type LucideIcon,
@@ -418,7 +419,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </Tooltip>
             <DropdownMenuContent side="top" align="end" className="w-60">
               <DropdownMenuLabel className="font-normal">
-                <p className="truncate text-sm font-medium">{user.full_name.replace(/s*(.*)/, "")}</p>
+                <p className="truncate text-sm font-medium">{user.full_name.replace(/\s*\(.*\)/, "")}</p>
                 <p className="truncate text-xs text-muted-foreground">{user.email}</p>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
@@ -428,6 +429,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   Cambiar contraseña
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem asChild>
+                <a href="/manual-de-usuario.pdf" download="Manual de usuario - PH Gestión.pdf">
+                  <BookOpen className="size-4" />
+                  Manual de usuario
+                </a>
+              </DropdownMenuItem>
               {user.is_platform_admin && (
                 <DropdownMenuItem asChild>
                   <Link href="/plataforma" onClick={onNavigate}>

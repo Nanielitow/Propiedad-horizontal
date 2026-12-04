@@ -3,6 +3,7 @@
 import {
   AlertTriangle,
   ArrowRight,
+  BookOpen,
   Building2,
   CalendarClock,
   FlaskConical,
@@ -215,6 +216,12 @@ export function ConsolidadoView({ me }: { me: Me }) {
             <Link href="/plataforma">Plataforma</Link>
           </Button>
         )}
+        <Button asChild variant="ghost" className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-white">
+          <a href="/manual-de-usuario.pdf" download="Manual de usuario - PH Gestión.pdf" aria-label="Manual de usuario">
+            <BookOpen className="size-4" />
+            <span className="hidden sm:inline">Manual</span>
+          </a>
+        </Button>
         <BotonSalir variant="ghost" className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-white" />
       </header>
 

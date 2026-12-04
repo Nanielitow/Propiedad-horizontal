@@ -7,3 +7,7 @@
 
 Para actualizar: rehacer las capturas que cambiaron, editar `manual.html` y volver a generar el PDF.
 Las capturas usan el conjunto de demostración Los Pinos (datos ficticios).
+
+El PDF final vive en `apps/web/public/manual-de-usuario.pdf`: la web lo sirve y se descarga desde el menú
+«Mi cuenta» → **Manual de usuario** (y desde «Mis copropiedades»). `manual-pdf.mjs` lo escribe ahí; si el script se
+corre desde una copia en otra carpeta, pase la ruta de salida como primer argumento.

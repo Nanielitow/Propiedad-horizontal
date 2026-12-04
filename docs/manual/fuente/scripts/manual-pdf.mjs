@@ -2,11 +2,12 @@
 import { chromium } from "playwright";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
 const HTML = path.resolve("../manual/manual-jpg.html");
-const SALIDA = path.resolve("../manual/Manual-de-usuario-PH-Gestion.pdf");
+// El PDF se publica en la web (menú «Mi cuenta» → Manual de usuario)
+const SALIDA = process.argv[2] ?? fileURLToPath(new URL("../../../../apps/web/public/manual-de-usuario.pdf", import.meta.url));
 const TMP = path.resolve("../manual/_pase1.pdf");
 
 const pie = `
