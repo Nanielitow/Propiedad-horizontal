@@ -9,7 +9,7 @@ buscador con citas, detector de vencimientos y resumidor de actas.
 import logging
 import re
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -122,8 +122,13 @@ def transcribe_audio(
     work_dir: Path,
     transcribe: Callable[[bytes], Transcripcion] | None = None,
     segment_seconds: int | None = None,
+    on_progress: Callable[[int, int], None] | None = None,
 ) -> list[ExtractedPage]:
-    """Audio completo -> una página por tramo. `transcribe` se inyecta en las pruebas."""
+    """Audio completo -> una página por tramo. `transcribe` se inyecta en las pruebas.
+
+    `on_progress(hechos, total)` se llama al dividir el audio y cada vez que termina un
+    tramo, siempre desde el hilo que llamó (puede usar la sesión de base de datos).
+    """
     from app.services.transcription.audio import SEGMENT_SECONDS
 
     seconds = segment_seconds or SEGMENT_SECONDS
@@ -140,8 +145,15 @@ def transcribe_audio(
 
     # Los tramos son independientes: se transcriben en paralelo (una asamblea de
     # 3 h son 18 tramos; en serie superaría el tiempo máximo de la tarea).
+    avisar = on_progress or (lambda _hechos, _total: None)
+    avisar(0, len(segments))
     with ThreadPoolExecutor(max_workers=PARALLEL_SEGMENTS) as pool:
-        pages = list(pool.map(one, segments))
+        pendientes = {pool.submit(one, seg): seg.index for seg in segments}
+        por_tramo: dict[int, ExtractedPage] = {}
+        for futuro in as_completed(pendientes):
+            por_tramo[pendientes[futuro]] = futuro.result()
+            avisar(len(por_tramo), len(segments))
+    pages = [por_tramo[seg.index] for seg in segments]
 
     if not any(p.blocks for p in pages):
         raise PermanentIngestionError("No se reconoció voz en el audio")

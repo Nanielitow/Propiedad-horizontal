@@ -1,5 +1,6 @@
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -74,23 +75,36 @@ def test_transcribe_audio_por_tramos(tmp_path: Path) -> None:
     src = tmp_path / "asamblea.wav"
     _tono(src, 25)
     llamadas: list[int] = []
+    candado = threading.Lock()
 
     def falso(audio: bytes) -> Transcripcion:
-        llamadas.append(len(audio))
-        if len(llamadas) == 2:  # un tramo sin voz
+        # Los tramos van en paralelo: la segunda llamada (cualquier tramo) sale sin voz
+        with candado:
+            llamadas.append(len(audio))
+            sin_voz = len(llamadas) == 2
+        if sin_voz:
             return Transcripcion(intervenciones=[])
         return Transcripcion(
             intervenciones=[Intervencion(inicio="00:02", hablante="Hablante 1", texto="Buenas noches")]
         )
 
-    pages = transcribe_audio(src, tmp_path, transcribe=falso, segment_seconds=10)
+    avances: list[tuple[int, int]] = []
+    pages = transcribe_audio(
+        src, tmp_path, transcribe=falso, segment_seconds=10, on_progress=lambda h, t: avances.append((h, t))
+    )
 
+    assert avances == [(0, 3), (1, 3), (2, 3), (3, 3)]  # al dividir y al terminar cada tramo
     assert [p.page_number for p in pages] == [1, 2, 3]
     assert all(p.method == ExtractionMethod.TRANSCRIPTION for p in pages)
-    textos = sorted(p.text for p in pages)
-    assert "[00:00:10] (sin voz)" in textos or any("(sin voz)" in t for t in textos)
-    assert any(t.startswith("[00:00:02] Hablante 1: Buenas noches") for t in textos)
-    assert all(n > 0 for n in llamadas)
+    # Cada tramo lleva la hora absoluta: el que tiene voz, inicio del tramo + 2 s; el vacío, su marca
+    for p in pages:
+        inicio = (p.page_number - 1) * 10
+        assert p.text in {
+            f"[{format_clock(inicio + 2)}] Hablante 1: Buenas noches",
+            f"[{format_clock(inicio)}] (sin voz)",
+        }
+    assert sum("(sin voz)" in p.text for p in pages) == 1
+    assert len(llamadas) == 3 and all(n > 0 for n in llamadas)
 
 
 @needs_ffmpeg

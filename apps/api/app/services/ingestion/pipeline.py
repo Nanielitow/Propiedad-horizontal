@@ -94,7 +94,14 @@ def run_ingestion(job_id: uuid.UUID, tenant_id: uuid.UUID, document_id: uuid.UUI
             if is_audio:
                 # Audio: cada tramo transcrito es una "página"; no hay OCR
                 _step(db, job, "transcribe")
-                pages = transcribe_audio(src, Path(tmp))
+                desde = datetime.now(UTC).isoformat()
+
+                def avance(hechos: int, total: int) -> None:
+                    # Mientras se procesa, `result` lleva el avance (al final se reemplaza)
+                    job.result = {"progreso": {"hechos": hechos, "total": total, "desde": desde}}
+                    db.commit()
+
+                pages = transcribe_audio(src, Path(tmp), on_progress=avance)
             else:
                 _step(db, job, "extract")
                 pages = extract_pages(src)

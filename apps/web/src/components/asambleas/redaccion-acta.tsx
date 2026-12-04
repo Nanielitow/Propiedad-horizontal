@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import useSWR from "swr";
 
 import { Campo, textareaClase } from "@/components/activos/comunes";
+import { StatusCell } from "@/components/documents/status-cell";
 import { UploadDialog } from "@/components/documents/upload-dialog";
 import { useTenant } from "@/components/layout/tenant-context";
 import { usePdfViewer } from "@/components/pdf-viewer/viewer-context";
@@ -148,7 +149,7 @@ function ElegirGrabacion({ onGenerar }: { onGenerar: (id: string) => Promise<voi
   const { tenant } = useTenant();
   const { data: docs, mutate } = useSWR<DocumentItem[]>(`/tenants/${tenant.tenant_id}/documents?limit=200`, fetcher, {
     // Mientras haya un audio transcribiéndose, se consulta cada pocos segundos
-    refreshInterval: (d) => (d?.some((x) => x.mime_type?.startsWith("audio/") && x.status !== "READY" && x.status !== "FAILED") ? 5000 : 0),
+    refreshInterval: (d) => (d?.some((x) => x.mime_type?.startsWith("audio/") && x.status !== "READY" && x.status !== "FAILED") ? 3000 : 0),
   });
   const audios = useMemo(() => (docs ?? []).filter((d) => d.mime_type?.startsWith("audio/") && d.status !== "FAILED"), [docs]);
   const listos = audios.filter((d) => d.status === "READY");
@@ -201,9 +202,10 @@ function ElegirGrabacion({ onGenerar }: { onGenerar: (id: string) => Promise<voi
       </div>
 
       {enProceso.map((d) => (
-        <p key={d.id} className="flex items-center gap-2 text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> Transcribiendo «{d.title}»…
-        </p>
+        <div key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="text-muted-foreground">«{d.title}»</span>
+          <StatusCell doc={d} />
+        </div>
       ))}
 
       <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">

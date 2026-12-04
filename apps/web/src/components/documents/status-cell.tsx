@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, CircleDashed, Loader2 } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { STATUS, STEP_LABEL } from "@/lib/labels";
+import { avanceTranscripcion } from "@/lib/transcripcion";
 import type { DocumentItem } from "@/lib/types";
 
 // "transcribe" (audios) ocupa el lugar de "extract"/"ocr"
@@ -38,9 +39,15 @@ export function StatusCell({ doc }: { doc: DocumentItem }) {
     const step = job?.current_step ?? null;
     const retrying = job?.status === "RETRYING";
     const index = step ? STEP_ORDER.indexOf(STEP_ALIAS[step] ?? step) : -1;
-    const percent = status === "QUEUED" || index < 0 ? 5 : Math.round(((index + 1) / STEP_ORDER.length) * 100);
+    // En un audio casi todo el tiempo se va en transcribir: esa etapa recorre del 10 % al 85 % de la barra
+    const avance = avanceTranscripcion(job);
+    const percent = avance
+      ? Math.round(10 + avance.fraccion * 75)
+      : status === "QUEUED" || index < 0
+        ? 5
+        : Math.round(((index + 1) / STEP_ORDER.length) * 100);
     return (
-      <div className="w-44">
+      <div className="w-48">
         <span className="inline-flex items-center gap-1.5 text-sm text-primary">
           <Loader2 className="size-3.5 animate-spin" />
           {retrying
@@ -52,6 +59,7 @@ export function StatusCell({ doc }: { doc: DocumentItem }) {
         <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-secondary">
           <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${percent}%` }} />
         </div>
+        {avance && !retrying && <DetalleAvance texto={[avance.partes, avance.restante].filter(Boolean).join(" · ")} />}
       </div>
     );
   }
@@ -60,5 +68,14 @@ export function StatusCell({ doc }: { doc: DocumentItem }) {
     <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
       <CircleDashed className="size-4" /> {STATUS.UPLOADED.label}
     </span>
+  );
+}
+
+function DetalleAvance({ texto }: { texto: string }) {
+  const frase = texto.charAt(0).toUpperCase() + texto.slice(1);
+  return (
+    <p className="mt-1 truncate text-xs text-muted-foreground" title={frase}>
+      {frase}
+    </p>
   );
 }
