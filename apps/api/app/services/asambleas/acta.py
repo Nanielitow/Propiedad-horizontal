@@ -65,7 +65,7 @@ h1 { font-size: 15pt; color: #1f3a5f; text-align: center; margin: 0 0 2pt 0; }
 p.sub { text-align: center; color: #667085; margin: 0 0 12pt 0; }
 h2 { font-size: 11pt; color: #1f3a5f; margin: 12pt 0 4pt 0; }
 p { margin: 0 0 6pt 0; line-height: 1.4; }
-table { border-collapse: collapse; width: 100%; margin: 2pt 0 6pt 0; }
+table { border-spacing: 0; width: 100%; margin: 2pt 0 6pt 0; }
 th { background-color: #1f3a5f; color: #ffffff; text-align: left; padding: 2pt 4pt; font-size: 8pt; }
 td { padding: 2pt 4pt; border-bottom: 0.5pt solid #d0d5dd; font-size: 8pt; }
 td.num, th.num { text-align: right; }
