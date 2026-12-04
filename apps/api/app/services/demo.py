@@ -106,6 +106,8 @@ TABLES = [
     "asamblea_asistencias",
     "asamblea_puntos",
     "asamblea_votos",
+    # Redacción del acta desde la grabación (0014): depende de la asamblea y del documento de audio
+    "asamblea_redacciones",
 ]
 # Tablas con id IDENTITY cuya secuencia debe continuar tras restaurar
 _IDENTITY_TABLES = [

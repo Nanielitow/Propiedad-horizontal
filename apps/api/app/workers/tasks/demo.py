@@ -23,4 +23,6 @@ def restablecer_conjuntos() -> dict[str, object]:
     from app.services.demo import restablecer_conjuntos_demo
 
     counts = restablecer_conjuntos_demo()
-    return {"restablecidos": sum(counts.values())}
+    # Los archivos que subieron los visitantes (PDF, audios) quedan sin documento: se borran del almacenamiento
+    removed = delete_orphan_files()
+    return {"restablecidos": sum(counts.values()), "archivos_huerfanos_borrados": removed}

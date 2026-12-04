@@ -79,3 +79,44 @@ def test_restablece_la_demo_y_respeta_las_reales(owner) -> None:  # type: ignore
                 c.execute(text("DELETE FROM auditoria_unidades WHERE tenant_id = :t"), {"t": real})
                 c.execute(text("DELETE FROM units WHERE tenant_id = :t"), {"t": real})
                 c.execute(text("DELETE FROM tenants WHERE id = :t"), {"t": real})
+
+
+def test_restablecer_borra_grabacion_y_borrador_del_acta(owner) -> None:  # type: ignore[no-untyped-def]
+    """Un visitante sube una grabación y genera el borrador del acta: al restablecer desaparecen ambos."""
+    doc = uuid.uuid4()
+    with owner.begin() as c:
+        fila = c.execute(
+            text(
+                "SELECT a.tenant_id, a.id FROM demo_snapshot.asambleas a "
+                "WHERE a.estado = 'CERRADA' AND a.acta_document_id IS NULL LIMIT 1"
+            )
+        ).first()
+        if fila is None:
+            pytest.skip("La instantánea no tiene una asamblea cerrada sin acta")
+        tenant, asamblea = fila
+        c.execute(
+            text(
+                "INSERT INTO documents (id, tenant_id, title, original_filename, category, access_level, storage_key, "
+                "mime_type, size_bytes, sha256, status) VALUES (:id, :t, 'Grabación de prueba', 'g.mp3', 'ACTAS', "
+                "'ADMIN', :k, 'audio/mpeg', 10, :sha, 'READY')"
+            ),
+            {"id": doc, "t": tenant, "k": f"tenants/{tenant}/documents/{doc}/original.mp3", "sha": "0" * 64},
+        )
+        c.execute(
+            text(
+                "INSERT INTO asamblea_redacciones (asamblea_id, tenant_id, grabacion_document_id, estado) "
+                "VALUES (:a, :t, :d, 'LISTA')"
+            ),
+            {"a": asamblea, "t": tenant, "d": doc},
+        )
+
+    demo.restablecer_conjuntos_demo()
+
+    with owner.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM documents WHERE id = :d"), {"d": doc}).scalar_one() == 0
+        assert (
+            c.execute(
+                text("SELECT count(*) FROM asamblea_redacciones WHERE asamblea_id = :a"), {"a": asamblea}
+            ).scalar_one()
+            == 0
+        )
