@@ -1,6 +1,6 @@
 # Borrador: cláusula de Google Drive para la política de tratamiento de datos
 
-**Estado:** borrador para revisión del abogado. La política publicada en `/privacidad` **no** se ha cambiado.
+**Estado:** aprobada por el abogado sin cambios y publicada en `/privacidad` el 2026-12-04. Según la revisión, no es un cambio de fondo: la versión de la política (2026-11-26) se mantiene y no se pide re-aceptación.
 
 ## Por qué hace falta
 

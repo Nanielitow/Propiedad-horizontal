@@ -28,7 +28,7 @@ export default function Page() {
             <h1 className="text-2xl font-semibold tracking-tight">Política de tratamiento de datos personales</h1>
             <p className="mt-1 text-muted-foreground">
               Vigente desde el {POLITICA_FECHA} · Ley 1581 de 2012, Decreto 1074 de 2015 (capítulos 25 y 26) y demás normas
-              concordantes
+              concordantes · Última actualización: 4 de diciembre de 2026 (importación desde Google Drive)
             </p>
           </div>
 
@@ -71,7 +71,10 @@ export default function Page() {
             <li>Relación con la copropiedad: unidad, calidad (propietario, arrendatario, residente, autorizado), coeficiente y vehículos.</li>
             <li>Información financiera de la copropiedad: cuotas, pagos, saldos, paz y salvos y recaudos.</li>
             <li>Solicitudes y participación: PQRS, reservas de zonas comunes, asistencia, poderes y votos en asambleas.</li>
-            <li>Documentos de la copropiedad que cargue la administración (actas, contratos, reglamentos), con su texto.</li>
+            <li>
+              Documentos de la copropiedad que cargue la administración (actas, contratos, reglamentos), con su texto,
+              incluidos los que se importen desde Google Drive.
+            </li>
             <li>
               Datos técnicos y de seguridad: fechas de ingreso, dirección IP (para prevenir abusos y limitar intentos) y
               registros de los cambios hechos en la plataforma. Las contraseñas se guardan cifradas de forma irreversible.
@@ -178,18 +181,68 @@ export default function Page() {
             <li>Resend (Brasil y Estados Unidos): envío de correos.</li>
             <li>
               Google (Estados Unidos): inteligencia artificial para el buscador y el análisis de documentos, en su modalidad de
-              pago, en la que Google no usa los datos para entrenar sus modelos.
+              pago, en la que Google no usa los datos para entrenar sus modelos; y, cuando la persona lo elige, importación de
+              documentos desde Google Drive (sección 9).
             </li>
             <li>Sentry (Estados Unidos): registro de errores técnicos, configurado para no recibir datos personales.</li>
           </ul>
 
-          <h2>9. Cookies</h2>
+          <h2 id="google-drive">9. Importación de documentos desde Google Drive</h2>
+          <p>
+            Las personas autorizadas por la administración pueden importar a la plataforma documentos que tengan en su cuenta
+            de Google Drive. Para ello, PH Gestión solicita a Google únicamente el permiso de acceder a los archivos que la
+            persona elija en el selector de Google (alcance «drive.file»). La plataforma no puede ver, leer ni listar el resto
+            de los archivos de su Drive.
+          </p>
+          <ul>
+            <li>
+              <strong>Qué datos de Google se obtienen:</strong> el contenido de los archivos elegidos, su nombre, su tipo, su
+              identificador en Google Drive y su enlace.
+            </li>
+            <li>
+              <strong>Para qué se usan:</strong> únicamente para guardar una copia del documento en la copropiedad
+              correspondiente y ofrecer sobre él las mismas funciones que sobre cualquier documento cargado (consulta,
+              buscador y análisis con inteligencia artificial, descritos en la sección 3).
+            </li>
+            <li>
+              <strong>Qué se conserva:</strong> la copia del documento y los datos de origen indicados. El permiso que otorga
+              Google (token de acceso) se usa solo durante la importación y no se almacena en los servidores de la plataforma.
+            </li>
+            <li>
+              <strong>Con quién se comparten:</strong> con nadie distinto de los proveedores listados en la sección 8, que
+              actúan como subencargados para operar el servicio. Los datos obtenidos de Google no se venden, no se usan para
+              publicidad y no se usan para desarrollar, mejorar ni entrenar modelos de inteligencia artificial de uso general.
+            </li>
+            <li>
+              <strong>Qué no hace la plataforma:</strong> no modifica, no borra y no crea archivos en su Google Drive.
+            </li>
+            <li>
+              <strong>Cómo retirar el permiso:</strong> en cualquier momento, desde{" "}
+              <a href="https://myaccount.google.com/permissions" className="text-primary underline-offset-4 hover:underline">
+                myaccount.google.com/permissions
+              </a>
+              . Retirarlo no borra los documentos ya importados; para eso, siga el procedimiento de la sección 7.
+            </li>
+          </ul>
+          <p>
+            El uso y la transferencia a cualquier otra aplicación de la información recibida de las API de Google se ajustan
+            a la{" "}
+            <a
+              href="https://developers.google.com/terms/api-services-user-data-policy"
+              className="text-primary underline-offset-4 hover:underline"
+            >
+              Google API Services User Data Policy
+            </a>
+            , incluidos los requisitos de <em>Limited Use</em> (uso limitado).
+          </p>
+
+          <h2>10. Cookies</h2>
           <p>
             La plataforma usa solo cookies técnicas, indispensables para mantener su sesión abierta de forma segura. No usa
             cookies de publicidad ni de analítica de terceros.
           </p>
 
-          <h2>10. Conservación y vigencia</h2>
+          <h2>11. Conservación y vigencia</h2>
           <p>
             Los datos se conservan mientras usted tenga relación con la copropiedad, mientras la copropiedad use la plataforma
             y durante los plazos que exigen las normas contables y de propiedad horizontal. Si la copropiedad deja de usar PH
