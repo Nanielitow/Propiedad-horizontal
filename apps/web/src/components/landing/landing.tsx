@@ -19,6 +19,10 @@ import { Button } from "@/components/ui/button";
 // datos de Google y enlazar la política de privacidad.
 
 const CORREO = "9bgonzalezdaniel@gmail.com";
+// WhatsApp en vez de mailto: en computador casi nadie tiene un programa de correo configurado
+const WHATSAPP_DEMO = `https://wa.me/573114940699?text=${encodeURIComponent(
+  "Hola, quiero una demostración de PH Gestión para mi copropiedad.",
+)}`;
 
 const MODULOS = [
   {
@@ -87,7 +91,9 @@ export function Landing() {
                 <Link href="/login">Iniciar sesión</Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-10 border-sidebar-border bg-transparent px-4 text-white hover:bg-sidebar-accent hover:text-white">
-                <a href={`mailto:${CORREO}?subject=PH%20Gesti%C3%B3n`}>Solicitar una demostración</a>
+                <a href={WHATSAPP_DEMO} target="_blank" rel="noopener noreferrer">
+                  Solicitar una demostración
+                </a>
               </Button>
             </div>
           </div>
