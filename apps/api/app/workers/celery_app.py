@@ -28,6 +28,9 @@ celery_app = Celery(
     ],
 )
 
+# Al arrancar el worker: ¿la base está al día con las migraciones? (solo registra la señal)
+import app.workers.chequeo_migraciones  # noqa: E402, F401
+
 celery_app.conf.update(
     # Fiabilidad: si el worker muere a mitad de un OCR, la tarea vuelve a la cola
     task_acks_late=True,

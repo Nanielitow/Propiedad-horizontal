@@ -10,6 +10,7 @@ from app.api.errores import registrar_manejadores
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.observabilidad import iniciar_sentry
+from app.db.migraciones import CONSULTA, evaluar
 from app.db.session import engine
 
 settings = get_settings()
@@ -69,7 +70,18 @@ async def ready(response: Response) -> dict[str, str]:
         checks["redis"] = "ok"
     except Exception as exc:  # noqa: BLE001
         checks["redis"] = f"error: {exc.__class__.__name__}"
+    fallo = any(v != "ok" for v in checks.values())
 
-    if any(v != "ok" for v in checks.values()):
+    # Esquema al día con el código: si la base quedó atrás, el despliegue no se da por bueno
+    if checks["postgres"] == "ok":
+        try:
+            async with engine.connect() as conn:
+                version = (await conn.execute(text(CONSULTA))).scalar()
+            al_dia, checks["migraciones"] = evaluar(version)
+            fallo = fallo or not al_dia
+        except Exception as exc:  # noqa: BLE001 — sin permiso para leerla: se avisa, no se bloquea
+            checks["migraciones"] = f"sin verificar: {exc.__class__.__name__}"
+
+    if fallo:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return checks
