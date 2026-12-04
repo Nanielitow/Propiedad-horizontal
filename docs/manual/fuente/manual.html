@@ -124,7 +124,7 @@ comerciales). Funciona en el navegador del computador y del celular, sin instala
 <table>
   <tr><th>Módulo</th><th>Para qué sirve</th></tr>
   <tr><td>Buscador con IA</td><td>Preguntar en lenguaje normal sobre los documentos de la copropiedad y recibir la respuesta con la página exacta de donde sale.</td></tr>
-  <tr><td>Documentos</td><td>Archivo digital: reglamento, actas, contratos, pólizas, certificados. Lee también documentos escaneados.</td></tr>
+  <tr><td>Documentos</td><td>Archivo digital: reglamento, actas, contratos, pólizas, certificados. Lee también documentos escaneados y transcribe las grabaciones de audio.</td></tr>
   <tr><td>Vencimientos</td><td>Detecta en los documentos las fechas de pólizas, contratos y mantenimientos, y avisa antes de que venzan.</td></tr>
   <tr><td>Cotizaciones</td><td>Compara propuestas de proveedores lado a lado (precio, garantía, plazo, qué incluye).</td></tr>
   <tr><td>Actas</td><td>Extrae de cada acta los acuerdos, votaciones y compromisos, para hacerles seguimiento.</td></tr>
@@ -132,7 +132,7 @@ comerciales). Funciona en el navegador del computador y del celular, sin instala
   <tr><td>Cartera</td><td>Cuotas de administración: facturación mensual, pagos, intereses de mora, morosos y paz y salvos.</td></tr>
   <tr><td>Recaudos</td><td>Otros ingresos: parqueadero de visitantes, alquiler de zonas sociales, aseo; caja y conciliación bancaria.</td></tr>
   <tr><td>Atención al residente</td><td>PQRS, circulares con acuse de lectura y reservas de zonas sociales.</td></tr>
-  <tr><td>Asambleas</td><td>Convocatoria, quórum por coeficiente en vivo, votaciones (también desde el celular) y acta automática.</td></tr>
+  <tr><td>Asambleas</td><td>Convocatoria, quórum por coeficiente en vivo, votaciones (también desde el celular) y acta automática, con la redacción de cada punto a partir de la grabación.</td></tr>
   <tr><td>Mantenimiento</td><td>Hojas de vida de los equipos, planes preventivos, fallas, contratistas, códigos QR y reportes.</td></tr>
   <tr><td>Usuarios y accesos</td><td>Invitar al equipo y a los residentes, y asignar el rol de cada uno.</td></tr>
 </table>
@@ -301,6 +301,7 @@ lleva un número que indica el documento y la página de donde sale.</p>
   <li><span class="ui">Historial</span>: conversaciones anteriores.</li>
   <li><span class="ui">Copiar respuesta</span>: para pegarla en un correo o en WhatsApp.</li>
   <li><b>Ver fragmentos revisados sin citar</b>: lo que el asistente leyó pero no usó (útil si la respuesta parece incompleta).</li>
+  <li>Las grabaciones de audio también se consultan («¿Qué propuso el señor Rincón en la asamblea?»): la fuente abre el audio en ese tramo de la conversación.</li>
 </ul>
 <div class="tip"><b>Preguntas que funcionan mejor</b>Concretas y con palabras del documento: «¿Cuál es el horario de la
 piscina?» en lugar de «horarios». Si la respuesta dice que no encontró información, probablemente el documento no está
@@ -311,12 +312,13 @@ residentes. Los documentos «Solo administración» nunca aparecen en sus respue
 <!-- ---------- 7. Documentos ---------- -->
 <h2 id="s7" data-indice="7. Documentos">7. Documentos</h2>
 <p>El archivo digital de la copropiedad. Todo lo que suba aquí queda disponible en el buscador en unos segundos, también los
-documentos escaneados en papel: la plataforma reconoce su texto automáticamente.</p>
+documentos escaneados en papel: la plataforma reconoce su texto automáticamente. También puede subir
+<b>grabaciones de audio</b> (asambleas, reuniones del consejo): se transcriben solas.</p>
 <figure><img src="jpg/admin-documentos.jpg"><figcaption>Lista de documentos con su categoría, quién puede verlos y su estado.</figcaption></figure>
 <h3>Subir documentos</h3>
 <ol class="pasos">
   <li>Pulse <span class="ui">Subir documentos</span>.</li>
-  <li>Arrastre los PDF a la ventana o haga clic para elegirlos (hasta 50 MB cada uno).</li>
+  <li>Arrastre los PDF o los audios a la ventana o haga clic para elegirlos (hasta 50 MB cada uno, que en mp3 son unas 3 horas de grabación).</li>
   <li>Elija la <span class="ui">Categoría</span>: Actas, Contratos (incluye pólizas), Mantenimiento, Financiero, Convivencia, Comunicados o Cotizaciones.</li>
   <li>Elija <b>¿Quién puede consultarlo?</b>: <b>Residentes y administración</b> (aparece en el buscador de los residentes) o <b>Solo administración</b> (información reservada). Convivencia y Comunicados vienen marcados para residentes; el resto, solo para la administración.</li>
   <li>Pulse <span class="ui">Subir documento</span>. El estado pasa de «Procesando» a «Disponible».</li>
@@ -331,6 +333,23 @@ documentos escaneados en papel: la plataforma reconoce su texto automáticamente
 terceros (cédulas, teléfonos, deudas). Ante la duda, déjelo en «Solo administración».</div>
 <div class="nota"><b>Documentos que activan otras funciones</b>En los documentos de Contratos (y pólizas), Mantenimiento y Actas se
 buscan fechas para los <b>Vencimientos</b>; las Cotizaciones se pueden comparar y las Actas se resumen automáticamente.</div>
+
+<h3 id="s7-audio" data-indice="Grabaciones de audio: transcripción automática" data-nivel="sub">Grabaciones de audio: transcripción automática</h3>
+<p>Suba la grabación como cualquier documento (mp3, m4a, wav, ogg, opus, webm, aac o flac; por ejemplo, la nota de voz
+del celular). Mientras se transcribe, el estado dice «Procesando»; tarda unos minutos por cada hora de audio. Cuando
+queda «Disponible», la fila dice <b>Audio transcrito</b> y la conversación ya se puede consultar en el buscador.</p>
+<ol class="pasos">
+  <li>Pulse <span class="ui">Ver</span> en la fila del audio. Al lado derecho se abre el reproductor con la transcripción: cada intervención con su hora y quién habla.</li>
+  <li>Haga clic en cualquier frase para escuchar el audio desde ese momento. La frase que suena queda marcada.</li>
+  <li>Use <span class="ui">Buscar en la transcripción…</span> para encontrar una palabra (un nombre, una cifra) y saltar a donde se dijo.</li>
+  <li>Con los botones de arriba puede <span class="ui">Copiar transcripción</span> (para pegarla en un correo o en el acta) o <span class="ui">Descargar el audio</span>.</li>
+</ol>
+<figure><img src="jpg/admin-visor-audio.jpg"><figcaption>Audio transcrito: reproductor, buscador y cada intervención con su hora y quién habla.</figcaption></figure>
+<div class="ojo"><b>La transcripción es automática</b>Puede equivocarse en nombres propios, cifras o en quién habla. Antes de usar
+un dato importante, haga clic en la frase y escúchelo.</div>
+<div class="nota"><b>La voz es un dato personal</b>Según la Ley 1581 de 2012, al empezar a grabar informe a los asistentes que se
+graba y para qué (por ejemplo: «Esta reunión se graba únicamente como soporte para elaborar el acta»). Suba las
+grabaciones como <b>Solo administración</b>, salvo que haya un motivo claro para compartirlas.</div>
 
 <!-- ---------- 8. Vencimientos ---------- -->
 <h2 id="s8" data-indice="8. Vencimientos">8. Vencimientos</h2>
@@ -697,13 +716,39 @@ desde su celular el día de la asamblea.</div>
 <figure><img src="jpg/e2e-a6-votacion-en-vivo.jpg"><figcaption>Votación en vivo con resultados por coeficiente.</figcaption></figure>
 <figure class="movil"><img src="jpg/e2e-a5-residente-voto-movil.jpg"><figcaption>Así vota un propietario desde su celular.</figcaption></figure>
 
-<h3>4. Cerrar la asamblea y obtener el acta</h3>
+<h3>4. Cerrar la asamblea</h3>
+<p>Al terminar, pulse <span class="ui">Cerrar asamblea</span>. Desde ese momento la asistencia y los resultados quedan fijos.</p>
+<figure><img src="jpg/admin-asamblea-cerrada.jpg"><figcaption>Asamblea cerrada con su acta y los resultados.</figcaption></figure>
+
+<h3 id="s16-redaccion" data-indice="5. Redactar el acta con IA desde la grabación" data-nivel="sub">5. Redactar el acta con IA desde la grabación (opcional)</h3>
+<p>Si grabó la asamblea, la plataforma escucha la grabación y redacta el <b>desarrollo</b> de cada punto del orden del día:
+quién intervino, qué se propuso y qué se decidió. Usted lo revisa y lo corrige, y el texto pasa al acta en PDF. Lo
+pueden usar la administración (que redacta y corrige) y el consejo (que lo puede leer).</p>
 <ol class="pasos">
-  <li>Al terminar, pulse <span class="ui">Cerrar asamblea</span>.</li>
-  <li>Pulse <span class="ui">Acta en PDF</span>: se genera el acta con la asistencia, el quórum, cada punto, sus votaciones y sus resultados.</li>
+  <li>En la asamblea cerrada, baje hasta <b>Redacción del acta con IA</b>.</li>
+  <li>Si aún no ha subido la grabación, pulse <span class="ui">Subir grabación</span> y espere a que termine la transcripción (unos minutos por hora de audio). También puede subirla antes desde Documentos.</li>
+  <li>Elija la grabación en la lista <b>Grabación</b> y pulse <span class="ui">Generar borrador</span>. La redacción tarda uno o dos minutos; puede seguir trabajando mientras tanto.</li>
+  <li>Lea primero el recuadro <b>Para revisar escuchando el audio</b>: allí la plataforma avisa de puntos que no encontró en la grabación, cifras que no coinciden y nombres o unidades dudosos.</li>
+  <li>Revise cada punto. Con <span class="ui">Escuchar desde…</span> se abre el audio justo donde empieza ese punto. Corrija el <b>Desarrollo</b> (cada línea es un párrafo del acta) y la <b>Conclusión</b>. Los puntos que no aparecen en la grabación quedan vacíos para que los redacte a mano.</li>
+  <li>Si se trataron temas fuera del orden del día, quedan en <b>Proposiciones y varios</b>. Puede agregar <b>Otras observaciones</b>.</li>
+  <li>Pulse <span class="ui">Guardar redacción</span>. El borrador pasa de «Borrador automático sin revisar» a <b>Revisado a mano</b>.</li>
+</ol>
+<figure><img src="jpg/admin-redaccion-acta.jpg"><figcaption>El borrador con los avisos para revisar y el texto de cada punto, listo para corregir.</figcaption></figure>
+<figure><img src="jpg/admin-redaccion-escuchar.jpg"><figcaption>«Escuchar desde» abre la grabación en el momento exacto en que empieza el punto.</figcaption></figure>
+<div class="nota"><b>Las cifras siempre las pone el sistema</b>El quórum, los votos y si un punto se aprobó salen de lo registrado
+en la plataforma, nunca de lo que la IA entendió en el audio. La IA solo redacta el texto. Si en la grabación se dijo una
+cifra distinta, aparece un aviso para que la verifique.</div>
+<p>Si el borrador quedó muy lejos de lo que pasó, pulse <span class="ui">Volver a generar</span>: la IA redacta todo de nuevo y
+<b>se pierden los cambios hechos a mano</b>.</p>
+
+<h3>6. Obtener y guardar el acta</h3>
+<ol class="pasos">
+  <li>Pulse <span class="ui">Acta en PDF</span>: se genera el acta con la asistencia, el quórum, cada punto, sus votaciones y sus resultados. Si hay una redacción guardada, incluye también el desarrollo de cada punto, las proposiciones y la constancia de que la reunión se grabó.</li>
+  <li>Revísela con el presidente y el secretario.</li>
   <li>Pulse <span class="ui">Guardar acta en Documentos</span> para que quede en el archivo y sea consultable en el buscador.</li>
 </ol>
-<figure><img src="jpg/admin-asamblea-cerrada.jpg"><figcaption>Asamblea cerrada con su acta y los resultados.</figcaption></figure>
+<div class="ojo"><b>Al guardar, el acta queda fija</b>Después de guardarla en Documentos, la redacción ya no se puede cambiar. Termine
+de corregirla antes. Mientras un borrador se está generando, el acta no se puede guardar.</div>
 <div class="ojo"><b>Validez jurídica</b>La plataforma calcula quórum y mayorías según la Ley 675, pero la validez de la asamblea
 depende también de la convocatoria correcta y del acta firmada por el presidente y el secretario.</div>
 
@@ -801,7 +846,8 @@ Reportada → En ejecución → Cerrada, con trazabilidad. «Demoradas» son las
 
 <h2 id="s20" class="seguido" data-indice="20. Consejo de administración">20. Consejo de administración</h2>
 <p>Rol de consulta, sin modificar: tableros de recaudos y cartera, panel de mantenimiento, actas, asambleas y documentos.
-El primer día de cada mes recibe por correo el <b>corte mensual de recaudos</b> en PDF.</p>
+El primer día de cada mes recibe por correo el <b>corte mensual de recaudos</b> en PDF. En las asambleas cerradas puede leer
+la redacción del acta preparada desde la grabación, y escuchar cada punto, antes de que la administración la guarde.</p>
 <figure><img src="jpg/consejo-activos-panel.jpg"><figcaption>Panel de mantenimiento como lo ve el consejo.</figcaption></figure>
 
 <h2 id="s21" class="seguido" data-indice="21. Técnico de mantenimiento">21. Técnico de mantenimiento</h2>
@@ -891,6 +937,8 @@ acceso (le llega un correo para activar su cuenta, ver sección 2).</p>
 <table>
   <tr><th>Problema</th><th>Solución</th></tr>
   <tr><td>El documento quedó en «Error»</td><td>En el menú ⋯ del documento use <b>Reintentar procesamiento</b>. Si sigue fallando, verifique que sea un PDF válido, sin contraseña y de menos de 50 MB, elimínelo y súbalo de nuevo.</td></tr>
+  <tr><td>Un audio no se puede subir o quedó en «Error»</td><td>Revise que sea un archivo de audio (mp3, m4a, wav…) de menos de 50 MB. Si es más grande, expórtelo en mp3 o divídalo en partes. Use <b>Reintentar procesamiento</b>.</td></tr>
+  <tr><td>La transcripción tiene nombres o cifras mal escritos</td><td>Es normal en transcripciones automáticas, sobre todo con ruido o varias personas hablando a la vez. Haga clic en la frase para escuchar el original.</td></tr>
   <tr><td>El buscador no encuentra algo que sí está en un documento</td><td>Confirme que el documento esté «Disponible» y, si pregunta un residente, que sea visible para residentes. Reformule la pregunta con las palabras del documento.</td></tr>
   <tr><td>No aparecen los vencimientos de un contrato</td><td>Revise que el documento tenga la categoría Contratos (o Mantenimiento) y que esté «Disponible»; si es escaneado, que sea legible. Puede usar «Volver a procesar». Para contratos de mantenimiento, registre también la fecha de fin en Mantenimiento → Contratistas, que avisa a los 60 y 30 días.</td></tr>
 </table>
@@ -911,6 +959,9 @@ acceso (le llega un correo para activar su cuenta, ver sección 2).</p>
   <tr><td>No se puede abrir la votación</td><td>Se necesita quórum y solo puede haber un punto en votación a la vez.</td></tr>
   <tr><td>Un propietario no puede votar desde el celular</td><td>Debe tener cuenta vinculada a su unidad y haber registrado su asistencia. Si no, vote por él desde «Votos en la sala».</td></tr>
   <tr><td>Cambió el censo después de instalar la asamblea</td><td>No afecta: el padrón se fija al instalarla, como exige la ley.</td></tr>
+  <tr><td>No aparece la grabación para generar el borrador</td><td>Debe estar subida y «Disponible» (transcripción terminada). Mientras se transcribe, la sección muestra «Transcribiendo…».</td></tr>
+  <tr><td>«No se pudo generar el borrador»</td><td>Pulse <b>Intentar de nuevo</b>. Si la grabación es muy mala (ruido, voces lejanas), la redacción puede salir incompleta: complete a mano los puntos vacíos.</td></tr>
+  <tr><td>Ya guardé el acta y necesito corregir la redacción</td><td>No se puede: el acta guardada queda fija. Descargue el PDF, corrija la versión para firmas y súbala a Documentos como un acta nueva.</td></tr>
 </table>
 <h3>Privacidad y seguridad</h3>
 <ul>
@@ -927,6 +978,8 @@ acceso (le llega un correo para activar su cuenta, ver sección 2).</p>
   <dt>Mayoría simple</dt><dd>Más de la mitad de los coeficientes presentes.</dd>
   <dt>Mayoría calificada</dt><dd>El 70 % de los coeficientes del conjunto, para decisiones como reformar el reglamento.</dd>
   <dt>Padrón</dt><dd>Lista de unidades con derecho a voto en una asamblea, fijada al instalarla.</dd>
+  <dt>Transcripción</dt><dd>Texto de una grabación de audio, con la hora y quién habla en cada intervención.</dd>
+  <dt>Borrador del acta</dt><dd>Redacción de cada punto que la IA prepara desde la grabación; la administración la revisa antes de guardar el acta.</dd>
   <dt>Apoderado</dt><dd>Persona que asiste y vota en nombre de un propietario, con poder escrito.</dd>
   <dt>Periodo</dt><dd>Mes facturado en la cartera.</dd>
   <dt>Saldo a favor</dt><dd>Lo que sobra de un pago; se aplica a las próximas cuotas.</dd>
