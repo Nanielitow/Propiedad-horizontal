@@ -46,6 +46,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { CambiarClaveDialog } from "@/components/auth/cambiar-clave-dialog";
+import { DosPasosDialog } from "@/components/auth/dos-pasos";
 import { administradas } from "@/lib/destino";
 
 import {
@@ -181,6 +182,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     ...(isAdmin ? [USUARIOS_ITEM] : []),
   ];
   const [cambiarClave, setCambiarClave] = useState(false);
+  const [dosPasos, setDosPasos] = useState(false);
   const cartera = CARTERA_NAV.filter((i) => puedeCartera(tenant.role, i.permiso));
   const residente = tenant.role === "RESIDENTE";
   const portal = PORTAL_NAV.filter((i) => puedePortal(tenant.role, i.permiso));
@@ -429,6 +431,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   Cambiar contraseña
                 </DropdownMenuItem>
               )}
+              {!user.email.endsWith(".demo") && (
+                <DropdownMenuItem onSelect={() => setDosPasos(true)}>
+                  <ShieldCheck className="size-4" />
+                  Verificación en dos pasos
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem asChild>
                 <a href="/manual-de-usuario.pdf" download="Manual de usuario - PH Gestión.pdf">
                   <BookOpen className="size-4" />
@@ -450,6 +458,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </DropdownMenuContent>
           </DropdownMenu>
           <CambiarClaveDialog open={cambiarClave} onOpenChange={setCambiarClave} />
+          <DosPasosDialog open={dosPasos} onOpenChange={setDosPasos} />
         </div>
       </div>
     </div>

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.rate_limit import (
+    CODIGO_PER_USER,
     LINKS_PER_IP,
     LOGIN_PER_ACCOUNT,
     LOGIN_PER_IP,
@@ -20,9 +21,12 @@ from app.core.rate_limit import (
     enforce,
 )
 from app.core.security import (
+    DESAFIO_TTL,
     burn_verification_time,
     create_access_token,
+    create_challenge_token,
     create_refresh_token,
+    decode_challenge_token,
     decode_refresh_token,
     hash_password,
     sessions_cutoff,
@@ -32,6 +36,14 @@ from app.core.security import (
 from app.db.rls import set_rls_context
 from app.models import AccountToken, Membership, Tenant, User
 from app.schemas.auth import (
+    CodigoRequerido,
+    CodigosRespaldoOut,
+    DosPasosCodigoIn,
+    DosPasosConfirmarIn,
+    DosPasosEstado,
+    DosPasosIniciarIn,
+    DosPasosIniciarOut,
+    LoginCodigoIn,
     LoginRequest,
     LoginResponse,
     MembershipOut,
@@ -49,7 +61,7 @@ from app.schemas.cuentas import (
     RecuperarIn,
     RestablecerIn,
 )
-from app.services.cuentas import enlaces
+from app.services.cuentas import dos_pasos, enlaces
 from app.workers.celery_app import celery_app
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -94,8 +106,8 @@ async def _memberships(db: AsyncSession, user_id: uuid.UUID) -> list[MembershipO
     ]
 
 
-@router.post("/login", response_model=LoginResponse)
-async def login(body: LoginRequest, db: DbSession, request: Request) -> LoginResponse:
+@router.post("/login", response_model=LoginResponse | CodigoRequerido)
+async def login(body: LoginRequest, db: DbSession, request: Request) -> LoginResponse | CodigoRequerido:
     email = body.email.strip().lower()
     # Fuerza bruta: límite por cuenta y por IP (antes de tocar la base o argon2)
     await enforce(request, LOGIN_PER_IP, client_ip(request))
@@ -111,17 +123,7 @@ async def login(body: LoginRequest, db: DbSession, request: Request) -> LoginRes
     if not user.is_active:
         raise _INVALID
 
-    await set_rls_context(db, user_id=user.id)
-    memberships = await _memberships(db, user.id)
-    user.last_login_at = datetime.now(UTC)
-    await db.commit()
-
-    tokens = await _issue_tokens(request.app.state.redis, user.id)
-    return LoginResponse(
-        **tokens.model_dump(),
-        user=_user_out(user),
-        memberships=memberships,
-    )
+    return await _entrar(db, request, user)
 
 
 @router.post("/refresh", response_model=TokenPair)
@@ -181,6 +183,7 @@ def _user_out(user: User) -> UserOut:
         is_platform_admin=user.is_platform_admin,
         # Las cuentas demo son compartidas: nadie acepta en nombre de otros
         requiere_politica=not enlaces.es_cuenta_demo(user.email) and user.terms_version != enlaces.POLITICA_VERSION,
+        dos_pasos=user.totp_activado_at is not None,
     )
 
 
@@ -191,8 +194,21 @@ def _encolar(correo: enlaces.Correo) -> None:
     celery_app.send_task(CORREO_TASK, args=[correo.destino, correo.asunto, correo.texto, correo.html])
 
 
-async def _entrar(db: AsyncSession, request: Request, user: User) -> LoginResponse:
-    """Tras definir la clave, la persona queda dentro sin volver a escribirla."""
+async def _entrar(db: AsyncSession, request: Request, user: User) -> LoginResponse | CodigoRequerido:
+    """Abre la sesión tras comprobar la contraseña (login) o definirla (activar, restablecer).
+
+    Con verificación en dos pasos activa NO entrega tokens: devuelve un desafío y la sesión se abre en
+    /auth/login/codigo. Así ni el login ni un enlace de recuperación (que solo prueba acceso al correo) bastan."""
+    if user.totp_activado_at is not None:
+        await db.commit()  # guarda lo que haya cambiado quien llama (p. ej. la clave nueva)
+        desafio, jti = create_challenge_token(user.id)
+        ttl = int(DESAFIO_TTL.total_seconds())
+        await request.app.state.redis.set(_desafio_key(jti), str(user.id), ex=ttl)
+        return CodigoRequerido(desafio=desafio)
+    return await _abrir_sesion(db, request, user)
+
+
+async def _abrir_sesion(db: AsyncSession, request: Request, user: User) -> LoginResponse:
     await set_rls_context(db, user_id=user.id)
     memberships = await _memberships(db, user.id)
     user.last_login_at = datetime.now(UTC)
@@ -218,8 +234,8 @@ async def ver_enlace(body: EnlaceIn, db: DbSession, request: Request) -> EnlaceO
     )
 
 
-@router.post("/activar", response_model=LoginResponse)
-async def activar(body: ActivarIn, db: DbSession, request: Request) -> LoginResponse:
+@router.post("/activar", response_model=LoginResponse | CodigoRequerido)
+async def activar(body: ActivarIn, db: DbSession, request: Request) -> LoginResponse | CodigoRequerido:
     """Primera contraseña de un invitado. Exige aceptar la política de tratamiento de datos (Ley 1581)."""
     await enforce(request, LINKS_PER_IP, client_ip(request))
     enlace, user = await enlaces.validar(db, body.token, enlaces.INVITACION)
@@ -260,8 +276,8 @@ async def recuperar(body: RecuperarIn, db: DbSession, request: Request) -> dict[
     return respuesta
 
 
-@router.post("/restablecer", response_model=LoginResponse)
-async def restablecer(body: RestablecerIn, db: DbSession, request: Request) -> LoginResponse:
+@router.post("/restablecer", response_model=LoginResponse | CodigoRequerido)
+async def restablecer(body: RestablecerIn, db: DbSession, request: Request) -> LoginResponse | CodigoRequerido:
     """Contraseña nueva con el enlace de recuperación. Cierra todas las demás sesiones."""
     await enforce(request, LINKS_PER_IP, client_ip(request))
     enlace, user = await enlaces.validar(db, body.token, enlaces.RECUPERACION)
@@ -296,3 +312,148 @@ async def aceptar_politica(body: AceptarPoliticaIn, user: CurrentUser, db: DbSes
     user.terms_accepted_at, user.terms_version = datetime.now(UTC), enlaces.POLITICA_VERSION
     await db.commit()
     return _user_out(user)
+
+
+# ---------------------------------------------------------------------------------------------
+# Verificación en dos pasos (services/cuentas/dos_pasos.py)
+# ---------------------------------------------------------------------------------------------
+_CODIGO_INVALIDO = HTTPException(status.HTTP_400_BAD_REQUEST, "El código no es correcto o ya se usó")
+PENDIENTE_TTL = 600  # minutos para escanear el QR y confirmar
+
+
+def _desafio_key(jti: str) -> str:
+    return f"2fa-desafio:{jti}"
+
+
+def _pendiente_key(user_id: uuid.UUID) -> str:
+    return f"2fa-pendiente:{user_id}"
+
+
+async def _segundo_factor_valido(redis: Redis, user: User, codigo: str) -> bool:
+    """Código de la app (no reutilizable) o código de respaldo (se consume). No hace commit."""
+    if dos_pasos.parece_respaldo(codigo):
+        h = dos_pasos.hash_respaldo(codigo)
+        if h not in user.codigos_respaldo:
+            return False
+        user.codigos_respaldo = [x for x in user.codigos_respaldo if x != h]
+        return True
+    secreto = dos_pasos.descifrar(user.totp_secreto) if user.totp_secreto else None
+    paso = dos_pasos.verificar(secreto, codigo) if secreto else None
+    if paso is None:
+        return False
+    # Un mismo código vale ~90 s (ventana ±1): quien lo vea por encima del hombro no puede reusarlo
+    usado = await redis.set(f"2fa-usado:{user.id}:{paso}", "1", nx=True, ex=dos_pasos.PERIODO * 4)
+    return bool(usado)
+
+
+@router.post("/login/codigo", response_model=LoginResponse)
+async def login_codigo(body: LoginCodigoIn, db: DbSession, request: Request) -> LoginResponse:
+    """Segundo paso del login: el desafío (contraseña correcta hace < 5 min) + el código de la app o de respaldo."""
+    try:
+        user_id, jti = decode_challenge_token(body.desafio)
+    except jwt.InvalidTokenError as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Pasaron más de 5 minutos: ingrese de nuevo") from exc
+    await enforce(request, CODIGO_PER_USER, str(user_id))
+    redis: Redis = request.app.state.redis
+    if await redis.get(_desafio_key(jti)) is None:  # ya usado
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Pasaron más de 5 minutos: ingrese de nuevo")
+    user = await db.get(User, user_id)
+    if user is None or not user.is_active or user.totp_activado_at is None:
+        raise _INVALID
+    if not await _segundo_factor_valido(redis, user, body.codigo):
+        raise _CODIGO_INVALIDO
+    await redis.delete(_desafio_key(jti))
+    return await _abrir_sesion(db, request, user)
+
+
+def _sin_demo(user: User) -> None:
+    # Las cuentas demo son compartidas: si alguien activara la verificación, dejaría fuera a todos los demás
+    if enlaces.es_cuenta_demo(user.email):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Las cuentas de demostración no usan verificación en dos pasos")
+
+
+async def _clave_correcta(user: User, password: str) -> None:
+    if not await run_in_threadpool(verify_password, password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "La contraseña no es correcta")
+
+
+@router.get("/dos-pasos", response_model=DosPasosEstado)
+async def estado_dos_pasos(user: CurrentUser) -> DosPasosEstado:
+    return DosPasosEstado(
+        activa=user.totp_activado_at is not None,
+        obligatoria=user.is_platform_admin,
+        codigos_restantes=len(user.codigos_respaldo),
+    )
+
+
+@router.post("/dos-pasos/iniciar", response_model=DosPasosIniciarOut)
+async def iniciar_dos_pasos(body: DosPasosIniciarIn, user: CurrentUser, request: Request) -> DosPasosIniciarOut:
+    """Genera un secreto nuevo (pendiente hasta confirmarlo con un código). Pide la contraseña: una sesión abierta
+    en un equipo ajeno no basta para atar la cuenta a otro celular."""
+    _sin_demo(user)
+    await enforce(request, PASSWORD_CHANGE_PER_USER, str(user.id))
+    if user.totp_activado_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "La verificación en dos pasos ya está activa")
+    await _clave_correcta(user, body.password)
+    secreto = dos_pasos.nuevo_secreto()
+    await request.app.state.redis.set(_pendiente_key(user.id), dos_pasos.cifrar(secreto), ex=PENDIENTE_TTL)
+    enlace = dos_pasos.uri(secreto, user.email)
+    return DosPasosIniciarOut(secreto=secreto, uri=enlace, qr_svg=dos_pasos.qr_svg(enlace))
+
+
+@router.post("/dos-pasos/activar", response_model=CodigosRespaldoOut)
+async def activar_dos_pasos(
+    body: DosPasosCodigoIn, user: CurrentUser, db: DbSession, request: Request
+) -> CodigosRespaldoOut:
+    """Confirma con el primer código de la app que quedó bien configurada. Devuelve los códigos de respaldo."""
+    _sin_demo(user)
+    await enforce(request, CODIGO_PER_USER, str(user.id))
+    redis: Redis = request.app.state.redis
+    cifrado = await redis.get(_pendiente_key(user.id))
+    secreto = dos_pasos.descifrar(cifrado.decode() if isinstance(cifrado, bytes) else cifrado) if cifrado else None
+    if secreto is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Pasaron más de 10 minutos: empiece de nuevo")
+    paso = dos_pasos.verificar(secreto, body.codigo)
+    if paso is None:
+        raise _CODIGO_INVALIDO
+    await redis.set(f"2fa-usado:{user.id}:{paso}", "1", ex=dos_pasos.PERIODO * 4)
+    codigos, hashes = dos_pasos.nuevos_respaldos()
+    user.totp_secreto, user.totp_activado_at, user.codigos_respaldo = (
+        dos_pasos.cifrar(secreto),
+        datetime.now(UTC),
+        hashes,
+    )
+    await db.commit()
+    await redis.delete(_pendiente_key(user.id))
+    return CodigosRespaldoOut(codigos=codigos)
+
+
+@router.post("/dos-pasos/codigos", response_model=CodigosRespaldoOut)
+async def regenerar_codigos(
+    body: DosPasosConfirmarIn, user: CurrentUser, db: DbSession, request: Request
+) -> CodigosRespaldoOut:
+    """Códigos de respaldo nuevos (los anteriores dejan de valer)."""
+    await enforce(request, CODIGO_PER_USER, str(user.id))
+    if user.totp_activado_at is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "La verificación en dos pasos no está activa")
+    await _clave_correcta(user, body.password)
+    if not await _segundo_factor_valido(request.app.state.redis, user, body.codigo):
+        raise _CODIGO_INVALIDO
+    codigos, hashes = dos_pasos.nuevos_respaldos()
+    user.codigos_respaldo = hashes
+    await db.commit()
+    return CodigosRespaldoOut(codigos=codigos)
+
+
+@router.post("/dos-pasos/desactivar", status_code=status.HTTP_204_NO_CONTENT)
+async def desactivar_dos_pasos(body: DosPasosConfirmarIn, user: CurrentUser, db: DbSession, request: Request) -> None:
+    await enforce(request, CODIGO_PER_USER, str(user.id))
+    if user.is_platform_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Para el dueño de la plataforma es obligatoria")
+    if user.totp_activado_at is None:
+        return
+    await _clave_correcta(user, body.password)
+    if not await _segundo_factor_valido(request.app.state.redis, user, body.codigo):
+        raise _CODIGO_INVALIDO
+    user.totp_secreto, user.totp_activado_at, user.codigos_respaldo = None, None, []
+    await db.commit()

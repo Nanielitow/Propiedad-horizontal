@@ -29,6 +29,9 @@ export async function POST(request: Request) {
     return Response.json(data ?? { detail: "Error al iniciar sesión" }, { status: upstream.status, headers });
   }
 
+  // Verificación en dos pasos: falta el código (el desafío no da acceso a nada por sí solo)
+  if (data?.requiere_codigo) return Response.json({ requiere_codigo: true, desafio: data.desafio });
+
   // Los tokens NUNCA llegan al JavaScript del navegador: cookies httpOnly.
   setSession(await cookies(), data);
   return Response.json({ user: data.user, memberships: data.memberships });

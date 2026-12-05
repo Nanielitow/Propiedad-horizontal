@@ -108,6 +108,12 @@ def require_platform_admin(user: CurrentUser) -> User:
     """Dueño de la plataforma: crea copropiedades y su primer administrador."""
     if not user.is_platform_admin:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No encontrado")
+    # Esta cuenta puede crear y borrar copropiedades y descargar respaldos de toda la base: la contraseña sola no basta
+    if user.totp_activado_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Active la verificación en dos pasos para usar el panel de la plataforma",
+        )
     return user
 
 

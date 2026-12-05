@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, func, text
+from sqlalchemy import ARRAY, ForeignKey, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CreatedAt, UUIDPk
@@ -36,6 +36,10 @@ class User(UUIDPk, CreatedAt, Base):
     terms_accepted_at: Mapped[datetime | None]
     terms_version: Mapped[str | None]
     last_login_at: Mapped[datetime | None]
+    # Verificación en dos pasos (services/cuentas/dos_pasos.py): secreto cifrado y hashes de respaldo
+    totp_secreto: Mapped[str | None]
+    totp_activado_at: Mapped[datetime | None]
+    codigos_respaldo: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

@@ -76,6 +76,30 @@ def decode_access_token(token: str) -> uuid.UUID:
         raise jwt.InvalidTokenError("sub inválido") from exc
 
 
+DESAFIO_TTL = timedelta(minutes=5)
+
+
+def create_challenge_token(user_id: uuid.UUID) -> tuple[str, str]:
+    """Paso intermedio del login con verificación en dos pasos: prueba que la contraseña fue correcta hace menos de
+    5 minutos. No da acceso a nada; solo sirve para enviar el código. Devuelve (token, jti)."""
+    now = datetime.now(UTC)
+    jti = uuid.uuid4().hex
+    payload = {"sub": str(user_id), "type": "2fa", "jti": jti, "iat": now, "exp": now + DESAFIO_TTL}
+    return jwt.encode(payload, get_settings().jwt_secret, algorithm=_ALGORITHM), jti
+
+
+def decode_challenge_token(token: str) -> tuple[uuid.UUID, str]:
+    payload = jwt.decode(
+        token, get_settings().jwt_secret, algorithms=[_ALGORITHM], options={"require": ["exp", "sub", "jti"]}
+    )
+    if payload.get("type") != "2fa":
+        raise jwt.InvalidTokenError("Tipo de token incorrecto")
+    try:
+        return uuid.UUID(payload["sub"]), str(payload["jti"])
+    except ValueError as exc:
+        raise jwt.InvalidTokenError("sub inválido") from exc
+
+
 def issued_at(token: str) -> datetime | None:
     """Fecha de emisión (`iat`) de un token YA verificado; None si no la trae."""
     iat = jwt.decode(token, options={"verify_signature": False}).get("iat")

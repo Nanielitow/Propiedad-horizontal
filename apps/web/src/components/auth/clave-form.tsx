@@ -130,6 +130,11 @@ export function ClaveDesdeEnlace({ modo, token, nombre, email, copropiedad, requ
         setError(errorMessage(data, "No se pudo guardar la contraseña."));
         return;
       }
+      if (data?.requiere_codigo) {
+        // Con verificación en dos pasos, el enlace del correo no basta para entrar: falta el código de la app
+        window.location.assign("/login?clave=nueva");
+        return;
+      }
       const destino = destinoInicial(data as Me);
       window.location.assign(destino ?? "/sin-acceso");
     } catch {

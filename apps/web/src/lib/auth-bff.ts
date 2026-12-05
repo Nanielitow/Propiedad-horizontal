@@ -6,7 +6,7 @@ import { API_URL } from "./config";
 import { setSession } from "./session";
 
 /** Reenvía una petición pública de la cuenta a la API (con la IP real para los límites de uso).
- *  Si la API entrega tokens (activar, restablecer), abre la sesión en cookies httpOnly. */
+ *  Si la API entrega tokens (activar, restablecer, código de dos pasos), abre la sesión en cookies httpOnly. */
 export async function reenviarCuenta(request: Request, ruta: string, abrirSesion: boolean): Promise<Response> {
   let upstream: Response;
   try {
@@ -29,6 +29,8 @@ export async function reenviarCuenta(request: Request, ruta: string, abrirSesion
     if (retry) headers.set("retry-after", retry);
     return Response.json(data ?? { detail: "Ocurrió un error" }, { status: upstream.status, headers });
   }
+  // Verificación en dos pasos: la contraseña fue correcta pero falta el código; todavía no hay sesión
+  if (data?.requiere_codigo) return Response.json({ requiere_codigo: true, desafio: data.desafio });
   if (abrirSesion) {
     setSession(await cookies(), data);
     return Response.json({ user: data.user, memberships: data.memberships });

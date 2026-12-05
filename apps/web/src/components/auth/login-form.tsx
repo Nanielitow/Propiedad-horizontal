@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Eye, EyeOff, Loader2, UserRound } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Loader2, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -27,6 +27,9 @@ export function LoginForm({ demo = false }: { demo?: boolean }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
+  const [desafio, setDesafio] = useState<string | null>(null);
+  const [codigo, setCodigo] = useState("");
+  const [usarRespaldo, setUsarRespaldo] = useState(false);
 
   async function login(emailValue: string, passwordValue: string, key: string) {
     setError(null);
@@ -42,10 +45,11 @@ export function LoginForm({ demo = false }: { demo?: boolean }) {
         setError(res.status === 401 ? "Correo o contraseña incorrectos." : errorMessage(data));
         return;
       }
-      const destino = destinoInicial(data as Me, params.get("next"));
-      // Navegación COMPLETA (no router.push): descarta cualquier dato en memoria
-      // de una sesión anterior en la misma pestaña (caché de SWR, visor, chat).
-      window.location.assign(destino ?? "/sin-acceso");
+      if (data?.requiere_codigo) {
+        setDesafio(data.desafio);
+        return;
+      }
+      entrar(data as Me);
     } catch {
       setError("No se pudo conectar con el servidor.");
     } finally {
@@ -53,11 +57,126 @@ export function LoginForm({ demo = false }: { demo?: boolean }) {
     }
   }
 
+  function entrar(me: Me) {
+    const destino = destinoInicial(me, params.get("next"));
+    // Navegación COMPLETA (no router.push): descarta cualquier dato en memoria
+    // de una sesión anterior en la misma pestaña (caché de SWR, visor, chat).
+    window.location.assign(destino ?? "/sin-acceso");
+  }
+
+  async function enviarCodigo() {
+    setError(null);
+    setLoading("codigo");
+    try {
+      const res = await fetch("/api/auth/login-codigo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ desafio, codigo: codigo.trim() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.status === 401) {
+        // Desafío vencido (> 5 min) o ya usado: volver a la contraseña
+        setDesafio(null);
+        setCodigo("");
+        setError(errorMessage(data, "Ingrese de nuevo."));
+        return;
+      }
+      if (!res.ok) {
+        setError(errorMessage(data, "El código no es correcto."));
+        return;
+      }
+      entrar(data as Me);
+    } catch {
+      setError("No se pudo conectar con el servidor.");
+    } finally {
+      setLoading(null);
+    }
+  }
+
+  if (desafio) {
+    return (
+      <div>
+        <div className="flex size-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+          <ShieldCheck className="size-5" />
+        </div>
+        <h2 className="mt-4 text-2xl font-semibold tracking-tight">Verificación en dos pasos</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {usarRespaldo
+            ? "Escriba uno de los códigos de respaldo que guardó al activar la verificación. Cada uno sirve una sola vez."
+            : "Abra su app autenticadora (Google Authenticator u otra) y escriba el código de 6 dígitos de PH Gestión."}
+        </p>
+        {error && (
+          <div role="alert" className="mt-6 flex gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            {error}
+          </div>
+        )}
+        <form
+          className="mt-6 space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void enviarCodigo();
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="codigo">{usarRespaldo ? "Código de respaldo" : "Código de 6 dígitos"}</Label>
+            <Input
+              id="codigo"
+              key={usarRespaldo ? "respaldo" : "app"}
+              autoFocus
+              autoComplete="one-time-code"
+              inputMode={usarRespaldo ? "text" : "numeric"}
+              placeholder={usarRespaldo ? "abcd-efgh" : "123456"}
+              maxLength={usarRespaldo ? 12 : 7}
+              value={codigo}
+              onChange={(e) => setCodigo(e.target.value)}
+              required
+              className="h-10 text-center font-mono text-lg tracking-[0.3em]"
+            />
+          </div>
+          <Button type="submit" className="h-10 w-full" disabled={loading !== null || codigo.trim().length < 6}>
+            {loading === "codigo" && <Loader2 className="size-4 animate-spin" />}
+            Verificar e ingresar
+          </Button>
+        </form>
+        <div className="mt-6 flex flex-col gap-2 text-sm">
+          <button
+            type="button"
+            className="text-left text-primary underline-offset-4 hover:underline"
+            onClick={() => {
+              setUsarRespaldo((v) => !v);
+              setCodigo("");
+              setError(null);
+            }}
+          >
+            {usarRespaldo ? "Usar el código de la app" : "¿Perdió el celular? Use un código de respaldo"}
+          </button>
+          <button
+            type="button"
+            className="text-left text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            onClick={() => {
+              setDesafio(null);
+              setCodigo("");
+              setError(null);
+            }}
+          >
+            Volver
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <h2 className="text-2xl font-semibold tracking-tight">Iniciar sesión</h2>
       <p className="mt-1 text-sm text-muted-foreground">Ingrese con el correo registrado en su copropiedad.</p>
 
+      {params.get("clave") === "nueva" && !error && (
+        <div className="mt-6 rounded-md border border-success/30 bg-success-soft px-3 py-2.5 text-sm text-success">
+          Contraseña guardada. Ingrese con la nueva contraseña y el código de su app autenticadora.
+        </div>
+      )}
       {params.get("expired") && !error && (
         <div className="mt-6 rounded-md border border-warning/30 bg-warning-soft px-3 py-2.5 text-sm text-warning">
           Su sesión expiró. Ingrese de nuevo para continuar.

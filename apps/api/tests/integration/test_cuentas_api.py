@@ -260,8 +260,8 @@ async def test_panel_de_la_plataforma(api: Cliente) -> None:
     dueno = (
         await api.mundo.db.execute(
             text(
-                "INSERT INTO users (email, full_name, password_hash, is_platform_admin) "
-                "VALUES (:e, 'Dueño Plataforma', :h, true) RETURNING id"
+                "INSERT INTO users (email, full_name, password_hash, is_platform_admin, totp_secreto, totp_activado_at) "
+                "VALUES (:e, 'Dueño Plataforma', :h, true, 'x', now()) RETURNING id"
             ),
             {"e": _email(), "h": hash_password(CLAVE)},
         )
@@ -348,8 +348,8 @@ async def test_eliminar_copropiedad_creada_por_error(api: Cliente) -> None:
     dueno = (
         await api.mundo.db.execute(
             text(
-                "INSERT INTO users (email, full_name, password_hash, is_platform_admin) "
-                "VALUES (:e, 'Dueño', :h, true) RETURNING id"
+                "INSERT INTO users (email, full_name, password_hash, is_platform_admin, totp_secreto, totp_activado_at) "
+                "VALUES (:e, 'Dueño', :h, true, 'x', now()) RETURNING id"
             ),
             {"e": _email(), "h": hash_password(CLAVE)},
         )
@@ -410,3 +410,102 @@ async def test_aceptar_la_politica_vigente(api: Cliente) -> None:
     ).scalar_one()
     me = await api.publico("GET", "/auth/me", token=create_access_token(demo)[0])
     assert me.json()["user"]["requiere_politica"] is False
+
+
+# --- Verificación en dos pasos ------------------------------------------------------------------
+
+
+async def _usuario_con_clave(api: Cliente, email: str, platform_admin: bool = False) -> uuid.UUID:
+    return (
+        await api.mundo.db.execute(
+            text(
+                "INSERT INTO users (email, full_name, password_hash, is_platform_admin) "
+                "VALUES (:e, 'Persona Segura', :h, :p) RETURNING id"
+            ),
+            {"e": email, "h": hash_password(CLAVE), "p": platform_admin},
+        )
+    ).scalar_one()
+
+
+async def test_verificacion_en_dos_pasos(api: Cliente) -> None:
+    import time
+
+    from app.services.cuentas import dos_pasos
+
+    email = _email()
+    await _usuario_con_clave(api, email)
+    entrar = await api.publico("POST", "/auth/login", {"email": email, "password": CLAVE})
+    assert entrar.status_code == 200 and entrar.json()["user"]["dos_pasos"] is False
+    token = entrar.json()["access_token"]
+    assert (await api.publico("GET", "/auth/dos-pasos", token=token)).json() == {
+        "activa": False,
+        "obligatoria": False,
+        "codigos_restantes": 0,
+    }
+
+    # Configurar: pide la contraseña; luego un código de la app confirma que quedó bien
+    mala = await api.publico("POST", "/auth/dos-pasos/iniciar", {"password": "otra-cosa"}, token)
+    assert mala.status_code == 400
+    ini = (await api.publico("POST", "/auth/dos-pasos/iniciar", {"password": CLAVE}, token)).json()
+    secreto = ini["secreto"]
+    assert ini["uri"].startswith("otpauth://totp/") and ini["qr_svg"].startswith("<svg")
+    lejano = dos_pasos.codigo_actual(secreto, time.time() + 600)
+    assert (await api.publico("POST", "/auth/dos-pasos/activar", {"codigo": lejano}, token)).status_code == 400
+    primero = dos_pasos.codigo_actual(secreto)
+    act = await api.publico("POST", "/auth/dos-pasos/activar", {"codigo": primero}, token)
+    assert act.status_code == 200, act.text
+    respaldos = act.json()["codigos"]
+    assert len(respaldos) == 10
+    fila = (await api.mundo.db.execute(text("SELECT totp_secreto FROM users WHERE email = :e"), {"e": email})).one()
+    assert secreto not in fila.totp_secreto  # se guarda cifrado
+
+    # El login ya no entrega tokens: pide el código
+    paso1 = (await api.publico("POST", "/auth/login", {"email": email, "password": CLAVE})).json()
+    assert paso1["requiere_codigo"] is True and "access_token" not in paso1
+    desafio = paso1["desafio"]
+    # El código usado al activar no vale otra vez; un código cualquiera tampoco
+    for malo in (primero, lejano):
+        r = await api.publico("POST", "/auth/login/codigo", {"desafio": desafio, "codigo": malo})
+        assert r.status_code == 400
+    siguiente = dos_pasos.codigo_actual(secreto, time.time() + 30)
+    ok = await api.publico("POST", "/auth/login/codigo", {"desafio": desafio, "codigo": siguiente})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["access_token"] and ok.json()["user"]["dos_pasos"] is True
+    # El desafío es de un solo uso
+    otra = await api.publico("POST", "/auth/login/codigo", {"desafio": desafio, "codigo": respaldos[0]})
+    assert otra.status_code == 401
+
+    # Código de respaldo: sirve una vez
+    for esperado in (200, 400):
+        d = (await api.publico("POST", "/auth/login", {"email": email, "password": CLAVE})).json()["desafio"]
+        r = await api.publico("POST", "/auth/login/codigo", {"desafio": d, "codigo": respaldos[1].upper()})
+        assert r.status_code == esperado
+    token = r.json().get("access_token") or ok.json()["access_token"]
+    assert (await api.publico("GET", "/auth/dos-pasos", token=token)).json()["codigos_restantes"] == 9
+
+    # Un enlace de recuperación (solo prueba acceso al correo) tampoco abre la sesión sin el código
+    await api.publico("POST", "/auth/recuperar", {"email": email})
+    rest = await api.publico("POST", "/auth/restablecer", {"token": api.ultimo_token(), "password": CLAVE + "-nueva"})
+    assert rest.status_code == 200 and rest.json()["requiere_codigo"] is True and "access_token" not in rest.json()
+
+    # Desactivar: contraseña + código
+    d = (await api.publico("POST", "/auth/login", {"email": email, "password": CLAVE + "-nueva"})).json()["desafio"]
+    token = (await api.publico("POST", "/auth/login/codigo", {"desafio": d, "codigo": respaldos[2]})).json()[
+        "access_token"
+    ]
+    cuerpo = {"password": CLAVE + "-nueva", "codigo": respaldos[3]}
+    assert (await api.publico("POST", "/auth/dos-pasos/desactivar", cuerpo, token)).status_code == 204
+    entrar = await api.publico("POST", "/auth/login", {"email": email, "password": CLAVE + "-nueva"})
+    assert entrar.json()["user"]["dos_pasos"] is False and entrar.json()["access_token"]
+
+
+async def test_dos_pasos_obligatoria_para_el_dueno_y_prohibida_en_demo(api: Cliente) -> None:
+    dueno = await _usuario_con_clave(api, _email(), platform_admin=True)
+    token = create_access_token(dueno)[0]
+    r = await api.publico("GET", "/plataforma/copropiedades", token=token)
+    assert r.status_code == 403 and "dos pasos" in r.json()["detail"]
+    assert (await api.publico("GET", "/auth/dos-pasos", token=token)).json()["obligatoria"] is True
+
+    demo = await _usuario_con_clave(api, f"{uuid.uuid4().hex[:8]}@prueba.demo")
+    r = await api.publico("POST", "/auth/dos-pasos/iniciar", {"password": CLAVE}, create_access_token(demo)[0])
+    assert r.status_code == 403

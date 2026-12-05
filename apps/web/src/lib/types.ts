@@ -19,6 +19,7 @@ export interface User {
   full_name: string;
   is_platform_admin?: boolean;
   requiere_politica?: boolean; // debe aceptar la versión vigente de la política de datos
+  dos_pasos?: boolean; // tiene activa la verificación en dos pasos
 }
 
 export interface Membership {

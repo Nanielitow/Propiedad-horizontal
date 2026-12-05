@@ -114,8 +114,8 @@ async def test_panel_de_respaldos(
     dueno = (
         await mundo.db.execute(
             text(
-                "INSERT INTO users (email, full_name, password_hash, is_platform_admin) "
-                "VALUES (:e, 'Dueño', :h, true) RETURNING id"
+                "INSERT INTO users (email, full_name, password_hash, is_platform_admin, totp_secreto, totp_activado_at) "
+                "VALUES (:e, 'Dueño', :h, true, 'x', now()) RETURNING id"
             ),
             {"e": f"{uuid.uuid4().hex[:8]}@ejemplo.co", "h": hash_password("Clave-Segura-2026")},
         )
@@ -150,7 +150,8 @@ async def test_alerta_de_prueba(http: httpx.AsyncClient, mundo: Mundo, monkeypat
     dueno = (
         await mundo.db.execute(
             text(
-                "INSERT INTO users (email, full_name, password_hash, is_platform_admin) VALUES (:e, 'D', 'x', true) RETURNING id"
+                "INSERT INTO users (email, full_name, password_hash, is_platform_admin, totp_secreto, totp_activado_at) "
+                "VALUES (:e, 'D', 'x', true, 'x', now()) RETURNING id"
             ),
             {"e": f"{uuid.uuid4().hex[:8]}@ejemplo.co"},
         )
@@ -173,7 +174,8 @@ async def test_boton_restablecer_demo(http: httpx.AsyncClient, mundo: Mundo, mon
     dueno = (
         await mundo.db.execute(
             text(
-                "INSERT INTO users (email, full_name, password_hash, is_platform_admin) VALUES (:e, 'D', 'x', true) RETURNING id"
+                "INSERT INTO users (email, full_name, password_hash, is_platform_admin, totp_secreto, totp_activado_at) "
+                "VALUES (:e, 'D', 'x', true, 'x', now()) RETURNING id"
             ),
             {"e": f"{uuid.uuid4().hex[:8]}@ejemplo.co"},
         )

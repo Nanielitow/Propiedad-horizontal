@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
+import { AuthShell } from "@/components/auth/auth-shell";
+import { ExigirDosPasos } from "@/components/plataforma/exigir-dos-pasos";
 import { PlataformaView } from "@/components/plataforma/plataforma-view";
 import { REFRESH_COOKIE } from "@/lib/config";
 import { getMe } from "@/lib/server-api";
@@ -15,5 +17,13 @@ export default async function Page() {
     redirect("/login?next=/plataforma");
   }
   if (!me.user.is_platform_admin) notFound();
+  // La API también lo exige (deps.require_platform_admin): aquí solo se muestra cómo activarla
+  if (!me.user.dos_pasos) {
+    return (
+      <AuthShell>
+        <ExigirDosPasos />
+      </AuthShell>
+    );
+  }
   return <PlataformaView me={me} />;
 }

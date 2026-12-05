@@ -182,5 +182,8 @@ RECOVER_PER_IP = Limit("recover-ip", 10, 3_600, "Demasiadas solicitudes de recup
 RECOVER_PER_ACCOUNT = Limit("recover-account", 3, 3_600, "Ya enviamos varios enlaces a ese correo.")
 LINKS_PER_IP = Limit("links-ip", 60, 3_600, "Demasiados intentos con enlaces.")
 PASSWORD_CHANGE_PER_USER = Limit("password-user", 10, 3_600, "Demasiados intentos de cambio de contraseña.")
+# Verificación en dos pasos: 6 dígitos = 1 entre un millón; 5 intentos cada 15 min (por cuenta, no por IP: el
+# atacante ya conoce la contraseña y puede cambiar de red) hacen inviable adivinarlo.
+CODIGO_PER_USER = Limit("2fa-user", 5, 900, "Demasiados códigos incorrectos. Espere unos minutos.")
 INVITES_PER_USER = Limit("invites-user", 100, 3_600, "Alcanzó el límite de invitaciones por hora.")
 BACKUPS_PER_USER = Limit("backups-user", 6, 3_600, "Ya pidió varios respaldos en la última hora.")
