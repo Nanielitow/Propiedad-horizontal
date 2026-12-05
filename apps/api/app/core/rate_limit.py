@@ -13,6 +13,7 @@ Si Redis no responde, se deja pasar la petición (fail-open): el límite protege
 el costo, no debe tumbar el servicio.
 """
 
+import ipaddress
 import logging
 import time
 from dataclasses import dataclass
@@ -98,11 +99,51 @@ async def enforce_demo(request: Request, limit: Limit, *, demo: bool) -> None:
         await enforce(request, limit, client_ip(request))
 
 
+# Rangos publicados por Cloudflare (https://www.cloudflare.com/ips/). Cambian muy rara vez; si se quedara uno por
+# fuera, el efecto es contar a ese nodo de Cloudflare como un visitante más (más estricto), no abrir un hueco.
+_CLOUDFLARE = tuple(
+    ipaddress.ip_network(n)
+    for n in (
+        "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18",
+        "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17",
+        "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+        "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32",
+        "2a06:98c0::/29", "2c0f:f248::/32",
+    )
+)  # fmt: skip
+_CGNAT = ipaddress.ip_network("100.64.0.0/10")  # red interna de algunos proveedores (no la marca is_private)
+
+
+def _es_intermediario(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Saltos de nuestra propia infraestructura: red privada (Railway, Docker) o Cloudflare."""
+    return ip.is_private or ip.is_loopback or ip in _CGNAT or any(ip in red for red in _CLOUDFLARE)
+
+
+def ip_desde_forwarded(forwarded: str | None) -> str | None:
+    """IP real del visitante a partir de X-Forwarded-For.
+
+    Cada proxy AÑADE a la derecha la IP que se le conectó; lo de la izquierda lo puede escribir cualquiera (un
+    atacante manda «X-Forwarded-For: 1.2.3.4» distinto en cada intento para esquivar el límite por IP). Por eso
+    se recorre de DERECHA a IZQUIERDA saltando nuestros intermediarios: la primera IP que no es de ellos la puso
+    el último proxy confiable y es la del visitante.
+    """
+    if not forwarded:
+        return None
+    for parte in reversed(forwarded.split(",")):
+        try:
+            ip = ipaddress.ip_address(parte.strip())
+        except ValueError:
+            continue
+        if not _es_intermediario(ip):
+            return str(ip)
+    return None
+
+
 def client_ip(request: Request) -> str:
-    # Detrás del BFF de Next.js / un proxy, la IP real llega en X-Forwarded-For
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    # Detrás del BFF de Next.js y del proxy de Railway, la IP real llega en X-Forwarded-For
+    ip = ip_desde_forwarded(request.headers.get("x-forwarded-for"))
+    if ip:
+        return ip
     return request.client.host if request.client else "unknown"
 
 

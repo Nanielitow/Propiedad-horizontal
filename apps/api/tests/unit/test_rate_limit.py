@@ -52,3 +52,34 @@ async def test_expira_la_clave_solo_al_crearla() -> None:
 
 async def test_si_redis_falla_se_permite_la_peticion() -> None:
     assert await hit(FakeRedis(fail=True), LIMIT, "u1") is None
+
+
+# --- IP del visitante (X-Forwarded-For) ---------------------------------------------------------
+
+from app.core.rate_limit import ip_desde_forwarded  # noqa: E402
+
+
+def test_ip_sin_cabecera() -> None:
+    assert ip_desde_forwarded(None) is None
+    assert ip_desde_forwarded("") is None
+
+
+def test_ip_directa_del_proxy() -> None:
+    assert ip_desde_forwarded("190.85.10.4") == "190.85.10.4"
+
+
+def test_ignora_lo_que_escribe_el_atacante_a_la_izquierda() -> None:
+    # El atacante manda «X-Forwarded-For: 8.8.8.8»; Railway añade su IP real a la derecha
+    assert ip_desde_forwarded("8.8.8.8, 190.85.10.4") == "190.85.10.4"
+    assert ip_desde_forwarded("basura, 1.1.1.1, 190.85.10.4") == "190.85.10.4"
+
+
+def test_salta_cloudflare_y_la_red_interna() -> None:
+    # visitante -> Cloudflare (añade la IP del visitante) -> Railway (añade la de Cloudflare) -> red privada
+    assert ip_desde_forwarded("8.8.8.8, 190.85.10.4, 172.70.1.2") == "190.85.10.4"
+    assert ip_desde_forwarded("190.85.10.4, 2606:4700::1, 10.0.0.5") == "190.85.10.4"
+    assert ip_desde_forwarded("2800:e2:1::7, 100.64.0.3") == "2800:e2:1::7"
+
+
+def test_solo_intermediarios_no_devuelve_ip() -> None:
+    assert ip_desde_forwarded("10.0.0.5, 172.70.1.2") is None

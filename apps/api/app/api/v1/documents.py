@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AdminCtx, DbSession, TenantContext, TenantCtx
 from app.core.config import get_settings
-from app.core.rate_limit import DEMO_UPLOADS_PER_IP_DAY, UPLOADS_PER_HOUR, enforce, enforce_demo
+from app.core.rate_limit import DEMO_UPLOADS_PER_IP_DAY, UPLOADS_PER_HOUR, client_ip, enforce, enforce_demo
 from app.models import Document, DocumentPage, ProcessingJob
 from app.models.enums import (
     PUBLIC_BY_DEFAULT,
@@ -272,7 +272,7 @@ async def import_from_google_drive(
                     "user_id": ctx.user_id,
                     "action": "document.import_drive",
                     "entity_id": doc_id,
-                    "ip": request.client.host if request.client else None,
+                    "ip": client_ip(request),
                 },
             )
             try:
@@ -402,7 +402,7 @@ async def file_url(document_id: uuid.UUID, ctx: TenantCtx, db: DbSession, reques
             "user_id": ctx.user_id,
             "action": "document.view",
             "entity_id": doc.id,
-            "ip": request.client.host if request.client else None,
+            "ip": client_ip(request),
         },
     )
     await db.commit()
