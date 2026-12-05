@@ -52,7 +52,7 @@ jobs:
       EMBEDDING_PROVIDER: fake
       TIKTOKEN_CACHE_DIR: /tmp/tiktoken
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -93,7 +93,7 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -107,7 +107,7 @@ jobs:
     name: Imágenes de producción
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Construir API (target prod)
         run: docker build --target prod -t ph-api:ci apps/api
       - name: Construir web (target prod)
