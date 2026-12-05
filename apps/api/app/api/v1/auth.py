@@ -61,7 +61,7 @@ from app.schemas.cuentas import (
     RecuperarIn,
     RestablecerIn,
 )
-from app.services.cuentas import dos_pasos, enlaces
+from app.services.cuentas import claves_filtradas, dos_pasos, enlaces
 from app.workers.celery_app import celery_app
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -190,6 +190,15 @@ def _user_out(user: User) -> UserOut:
 # ---------------------------------------------------------------------------------------------
 # Enlaces de un solo uso: activar la cuenta (invitación) y recuperar la contraseña
 # ---------------------------------------------------------------------------------------------
+async def _no_filtrada(password: str) -> None:
+    if await claves_filtradas.veces_filtrada(password):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Esa contraseña aparece en filtraciones de datos publicadas en internet y es de las primeras que prueban "
+            "los atacantes. Elija otra.",
+        )
+
+
 def _encolar(correo: enlaces.Correo) -> None:
     celery_app.send_task(CORREO_TASK, args=[correo.destino, correo.asunto, correo.texto, correo.html])
 
@@ -241,6 +250,7 @@ async def activar(body: ActivarIn, db: DbSession, request: Request) -> LoginResp
     enlace, user = await enlaces.validar(db, body.token, enlaces.INVITACION)
     if not body.acepta_politica:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Debe aceptar la política de tratamiento de datos")
+    await _no_filtrada(body.password)
     ahora = datetime.now(UTC)
     user.password_hash = await run_in_threadpool(hash_password, body.password)
     user.terms_accepted_at, user.terms_version = ahora, enlaces.POLITICA_VERSION
@@ -281,6 +291,7 @@ async def restablecer(body: RestablecerIn, db: DbSession, request: Request) -> L
     """Contraseña nueva con el enlace de recuperación. Cierra todas las demás sesiones."""
     await enforce(request, LINKS_PER_IP, client_ip(request))
     enlace, user = await enlaces.validar(db, body.token, enlaces.RECUPERACION)
+    await _no_filtrada(body.password)
     user.password_hash = await run_in_threadpool(hash_password, body.password)
     user.sessions_valid_after = sessions_cutoff()
     enlace.used_at = datetime.now(UTC)
@@ -297,6 +308,7 @@ async def cambiar_clave(body: CambiarClaveIn, user: CurrentUser, db: DbSession, 
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "La contraseña actual no es correcta")
     if body.actual == body.nueva:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "La contraseña nueva debe ser distinta de la actual")
+    await _no_filtrada(body.nueva)
     user.password_hash = await run_in_threadpool(hash_password, body.nueva)
     user.sessions_valid_after = sessions_cutoff()
     await db.commit()

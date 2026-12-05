@@ -95,3 +95,13 @@ def sin_limites(monkeypatch: pytest.MonkeyPatch) -> None:
         return None
 
     monkeypatch.setattr("app.core.rate_limit.hit", _libre)
+
+
+@pytest.fixture(autouse=True)
+def sin_consulta_de_claves_filtradas(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Las pruebas no consultan Pwned Passwords por internet (lentas e inestables); hay pruebas propias."""
+
+    async def _nunca(_: str) -> int:
+        return 0
+
+    monkeypatch.setattr("app.services.cuentas.claves_filtradas.veces_filtrada", _nunca)

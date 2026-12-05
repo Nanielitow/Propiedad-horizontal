@@ -509,3 +509,16 @@ async def test_dos_pasos_obligatoria_para_el_dueno_y_prohibida_en_demo(api: Clie
     demo = await _usuario_con_clave(api, f"{uuid.uuid4().hex[:8]}@prueba.demo")
     r = await api.publico("POST", "/auth/dos-pasos/iniciar", {"password": CLAVE}, create_access_token(demo)[0])
     assert r.status_code == 403
+
+
+async def test_rechaza_contrasenas_filtradas(api: Cliente, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def filtrada(_: str) -> int:
+        return 1234
+
+    email = _email()
+    await api.invitar(email)
+    monkeypatch.setattr("app.services.cuentas.claves_filtradas.veces_filtrada", filtrada)
+    r = await api.publico(
+        "POST", "/auth/activar", {"token": api.ultimo_token(), "password": CLAVE, "acepta_politica": True}
+    )
+    assert r.status_code == 400 and "filtraciones" in r.json()["detail"]
