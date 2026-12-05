@@ -1,0 +1,41 @@
+# Dependabot: avisa y abre un pull request cuando una librería tiene un fallo de seguridad o una versión nueva.
+# Las actualizaciones normales se agrupan una vez por semana para no llenar el repositorio de PR; las de
+# seguridad llegan apenas se publican. Ningún PR se fusiona solo: el CI debe pasar y se revisa a mano.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Bogota
+    open-pull-requests-limit: 5
+    groups:
+      web-menores:
+        update-types: [minor, patch]
+
+  - package-ecosystem: uv
+    directory: /apps/api
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Bogota
+    open-pull-requests-limit: 5
+    groups:
+      api-menores:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
+    directory: /apps/web
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
