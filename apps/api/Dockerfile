@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Imagen única para API (uvicorn), worker y beat (Celery).
 
-FROM python:3.12-slim-bookworm AS base
+FROM python:3.15-slim-bookworm AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
