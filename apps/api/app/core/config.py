@@ -37,8 +37,8 @@ class Settings(BaseSettings):
 
     # Auth
     jwt_secret: str
-    jwt_access_ttl_minutes: int = 15
-    jwt_refresh_ttl_days: int = 7
+    jwt_access_ttl_minutes: int = 60
+    jwt_refresh_ttl_days: int = 30
     cors_origins: str = "http://localhost:3000"  # separados por coma
 
     @property

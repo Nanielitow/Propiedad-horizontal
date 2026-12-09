@@ -12,7 +12,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { api, fetcher } from "@/lib/api";
 import {
-  type ActivosPagina,
   baseActivos,
   type Contratista,
   ESTADO_NOVEDAD,
@@ -33,6 +32,7 @@ import { hoyBogota } from "@/lib/recaudos";
 import type { ComparisonSummary } from "@/lib/types";
 
 import { Campo, FotosPendientes, subirEvidencia, textareaClase } from "./comunes";
+import { SelectorActivo } from "./selector-activo";
 
 const vacio = (v: string) => (v.trim() === "" ? null : v.trim());
 
@@ -51,7 +51,6 @@ export function NovedadFormDialog({
 }) {
   const { tenant } = useTenant();
   const b = baseActivos(tenant.tenant_id);
-  const { data: activos } = useSWR<ActivosPagina>(abierto && !activoId ? `${b}?page_size=100` : null, fetcher);
   const [activo, setActivo] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [prioridad, setPrioridad] = useState<PrioridadNovedad>("MEDIA");
@@ -110,16 +109,7 @@ export function NovedadFormDialog({
           <DialogDescription>La administración la recibe en su bandeja de novedades. Las críticas llegan además por correo.</DialogDescription>
         </DialogHeader>
         {!activoId && (
-          <Campo label="Activo">
-            <select value={activo} onChange={(e) => setActivo(e.target.value)} className={campoClase()}>
-              <option value="">Seleccione…</option>
-              {activos?.items.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.codigo_interno} · {a.nombre}
-                </option>
-              ))}
-            </select>
-          </Campo>
+          <SelectorActivo valor={activo} onCambio={setActivo} />
         )}
         <Campo label="¿Qué pasa?">
           <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} className={textareaClase()} placeholder="Describa la falla como la ve" autoFocus />
@@ -408,7 +398,6 @@ export function RecomendacionDialog({
   const tecnico = tenant.role === "MANTENIMIENTO";
   const verCostos = tenant.role === "ADMIN" || tenant.role === "CONTABILIDAD";
   const { data: personal } = useSWR<PersonaAsignable[]>(abierto && !tecnico ? `${b}/personal` : null, fetcher);
-  const { data: activos } = useSWR<ActivosPagina>(abierto && !recomendacion && !activoId ? `${b}?page_size=100` : null, fetcher);
 
   const [activo, setActivo] = useState("");
   const [descripcion, setDescripcion] = useState("");
@@ -501,16 +490,7 @@ export function RecomendacionDialog({
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           {nueva && !activoId && (
-            <Campo label="Activo" className="sm:col-span-2">
-              <select value={activo} onChange={(e) => setActivo(e.target.value)} className={campoClase()}>
-                <option value="">Seleccione…</option>
-                {activos?.items.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.codigo_interno} · {a.nombre}
-                  </option>
-                ))}
-              </select>
-            </Campo>
+            <SelectorActivo valor={activo} onCambio={setActivo} className="sm:col-span-2" />
           )}
           {nueva && (
             <Campo label="Recomendación" className="sm:col-span-2">

@@ -7,7 +7,12 @@ import { refreshSession, setSession } from "@/lib/session";
 // a los de las cookies (el proxy genérico no puede escribir cookies de sesión).
 export async function POST(request: Request) {
   const store = await cookies();
-  const token = store.get(TOKEN_COOKIE)?.value ?? (await refreshSession(store));
+  let token: string | null;
+  try {
+    token = store.get(TOKEN_COOKIE)?.value ?? (await refreshSession(store));
+  } catch {
+    return Response.json({ detail: "No se pudo conectar con el servidor." }, { status: 503 });
+  }
   if (!token) return Response.json({ detail: "No autenticado" }, { status: 401 });
   let upstream: Response;
   try {

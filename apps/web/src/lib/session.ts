@@ -4,8 +4,8 @@ import { API_URL, REFRESH_COOKIE, TOKEN_COOKIE } from "./config";
 
 /*
   Sesión en cookies httpOnly (el JavaScript del navegador nunca ve los tokens):
-    ph_token    token de acceso, 15 min
-    ph_refresh  token de renovación, 7 días; la API lo ROTA en cada uso
+    ph_token    token de acceso, 60 min
+    ph_refresh  token de renovación, 30 días; la API lo ROTA en cada uso
 */
 
 interface CookieStore {
@@ -33,26 +33,32 @@ export function clearSession(store: CookieStore) {
   store.delete(REFRESH_COOKIE);
 }
 
+/** La API no pudo renovar ahora (caída, redespliegue): la sesión sigue siendo válida. */
+export class RenovacionNoDisponible extends Error {}
+
 /** Renueva la sesión con el refresh token. Devuelve el nuevo token de acceso o
- *  null (refresh ausente, expirado, revocado o ya usado: hay que volver a entrar). */
+ *  null (refresh ausente, expirado, revocado o ya usado: hay que volver a entrar).
+ *  Lanza RenovacionNoDisponible si el fallo es temporal: no se cierra la sesión por eso. */
 export async function refreshSession(store: CookieStore): Promise<string | null> {
   const refresh = store.get(REFRESH_COOKIE)?.value;
   if (!refresh) return null;
+  let res: Response;
   try {
-    const res = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+    res = await fetch(`${API_URL}/api/v1/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh_token: refresh }),
       cache: "no-store",
     });
-    if (!res.ok) {
-      clearSession(store);
-      return null;
-    }
-    const tokens = (await res.json()) as TokenPair;
-    setSession(store, tokens);
-    return tokens.access_token;
   } catch {
-    return null; // API caída: no se borra la sesión
+    throw new RenovacionNoDisponible();
   }
+  if (res.status >= 500 || res.status === 429) throw new RenovacionNoDisponible();
+  if (!res.ok) {
+    clearSession(store);
+    return null;
+  }
+  const tokens = (await res.json()) as TokenPair;
+  setSession(store, tokens);
+  return tokens.access_token;
 }

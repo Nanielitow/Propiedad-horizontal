@@ -16,7 +16,13 @@ const FORWARD_RESPONSE_HEADERS = ["content-type", "content-disposition", "cache-
 
 async function handler(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const store = await cookies();
-  let token = store.get(TOKEN_COOKIE)?.value ?? (await refreshSession(store));
+  let token: string | null;
+  try {
+    token = store.get(TOKEN_COOKIE)?.value ?? (await refreshSession(store));
+  } catch {
+    // Fallo temporal al renovar: 503 y no 401, que sacaría al usuario a la pantalla de entrada
+    return Response.json({ detail: "No se pudo conectar con el servidor" }, { status: 503 });
+  }
   if (!token) return Response.json({ detail: "No autenticado" }, { status: 401 });
 
   const { path } = await context.params;

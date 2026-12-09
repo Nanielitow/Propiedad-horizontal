@@ -3,6 +3,6 @@
 // así el token vive en una cookie httpOnly que JavaScript no puede leer.
 export const API_URL = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export const TOKEN_COOKIE = "ph_token"; // acceso: 15 min
-export const REFRESH_COOKIE = "ph_refresh"; // renovación: 7 días, rotativo
+export const TOKEN_COOKIE = "ph_token"; // acceso: 60 min
+export const REFRESH_COOKIE = "ph_refresh"; // renovación: 30 días, rotativo
 

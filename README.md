@@ -217,7 +217,7 @@ Además, en el análisis de cotizaciones los datos **ausentes** se envían al mo
 
 **Sesión:**
 - El JWT nunca llega al JavaScript del navegador: un BFF en Next.js lo guarda en **cookies httpOnly**.
-- El acceso dura 15 minutos y se renueva con un *refresh token* de 7 días que **rota en cada uso** y se revoca al cerrar sesión.
+- El acceso dura 60 minutos y se renueva con un *refresh token* de 30 días que **rota en cada uso** y se revoca al cerrar sesión.
 - Una **ventana de gracia de 30 s** evita cerrar la sesión cuando varias peticiones simultáneas intentan renovar a la vez.
 
 **Abuso y costos:**

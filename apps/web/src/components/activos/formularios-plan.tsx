@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { api, fetcher } from "@/lib/api";
 import {
   type Actividad,
-  type ActivosPagina,
   baseActivos,
   type BaseCalculo,
   type Contratista,
@@ -27,6 +26,7 @@ import { ROLE_LABEL } from "@/lib/labels";
 import type { Role } from "@/lib/types";
 
 import { Campo, textareaClase } from "./comunes";
+import { SelectorActivo } from "./selector-activo";
 
 interface PropsDialogo {
   tenantId: string;
@@ -43,7 +43,6 @@ export function PlanFormDialog({
   onGuardado,
 }: PropsDialogo & { rol: Role; activoId?: string; onGuardado: (p: Plan) => void }) {
   const b = baseActivos(tenantId);
-  const { data: activos } = useSWR<ActivosPagina>(abierto && !activoId ? `${b}?page_size=100` : null, fetcher);
   const { data: contratistas } = useSWR<Contratista[]>(abierto ? `${b}/contratistas` : null, fetcher);
   const [activo, setActivo] = useState(activoId ?? "");
   const [nombre, setNombre] = useState("");
@@ -111,16 +110,7 @@ export function PlanFormDialog({
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           {!activoId && (
-            <Campo label="Activo" className="sm:col-span-2">
-              <select value={activo} onChange={(e) => setActivo(e.target.value)} className={campoClase()}>
-                <option value="">Seleccione…</option>
-                {activos?.items.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.codigo_interno} · {a.nombre}
-                  </option>
-                ))}
-              </select>
-            </Campo>
+            <SelectorActivo valor={activo} onCambio={setActivo} className="sm:col-span-2" />
           )}
           <Campo label="Nombre del mantenimiento" className="sm:col-span-2">
             <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Mantenimiento preventivo mensual" />

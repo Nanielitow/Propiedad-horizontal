@@ -74,6 +74,18 @@ _SESSION_EXPIRED = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detai
 
 REFRESH_REUSE_GRACE_SECONDS = 30
 
+# Rotación en un solo paso atómico. Entre consumir el token viejo y guardar la copia de gracia no puede colarse
+# otra petición: la que llegara en medio no vería ni lo uno ni lo otro y cerraría la sesión del usuario.
+_ROTAR = """
+local gracia = redis.call('GET', KEYS[2])
+if gracia then return gracia end
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return false end
+redis.call('DEL', KEYS[1])
+redis.call('SET', KEYS[3], ARGV[1], 'EX', ARGV[2])
+redis.call('SET', KEYS[2], ARGV[3], 'EX', ARGV[4])
+return ARGV[3]
+"""
+
 
 def _refresh_key(jti: str) -> str:
     return f"refresh:{jti}"
@@ -83,13 +95,19 @@ def _grace_key(jti: str) -> str:
     return f"refresh_grace:{jti}"
 
 
-async def _issue_tokens(redis: Redis, user_id: uuid.UUID) -> TokenPair:
+def _nuevo_par(user_id: uuid.UUID) -> tuple[TokenPair, str]:
     access, access_ttl = create_access_token(user_id)
     refresh, jti, refresh_ttl = create_refresh_token(user_id)
+    par = TokenPair(access_token=access, expires_in=access_ttl, refresh_token=refresh, refresh_expires_in=refresh_ttl)
+    return par, jti
+
+
+async def _issue_tokens(redis: Redis, user_id: uuid.UUID) -> TokenPair:
+    par, jti = _nuevo_par(user_id)
     # Lista de permitidos: solo los refresh tokens registrados aquí son válidos.
     # Cerrar sesión o rotar = borrar la clave.
-    await redis.set(_refresh_key(jti), str(user_id), ex=refresh_ttl)
-    return TokenPair(access_token=access, expires_in=access_ttl, refresh_token=refresh, refresh_expires_in=refresh_ttl)
+    await redis.set(_refresh_key(jti), str(user_id), ex=par.refresh_expires_in)
+    return par
 
 
 async def _memberships(db: AsyncSession, user_id: uuid.UUID) -> list[MembershipOut]:
@@ -130,7 +148,7 @@ async def login(body: LoginRequest, db: DbSession, request: Request) -> LoginRes
 async def refresh(body: RefreshRequest, db: DbSession, request: Request) -> TokenPair:
     """Rotación: el refresh token usado se invalida y se emite un par nuevo.
 
-    GETDEL es atómico: solo una petición puede rotar un token. Pero el navegador
+    La rotación es atómica: solo una petición puede rotar un token. Pero el navegador
     suele lanzar varias peticiones a la vez cuando el acceso vence; sin más, la
     segunda recibiría 401 y cerraría la sesión del usuario. Por eso hay una
     ventana de gracia: durante unos segundos, reutilizar el token recién rotado
@@ -140,21 +158,26 @@ async def refresh(body: RefreshRequest, db: DbSession, request: Request) -> Toke
         user_id, jti = decode_refresh_token(body.refresh_token)
     except jwt.InvalidTokenError as exc:
         raise _SESSION_EXPIRED from exc
-    redis: Redis = request.app.state.redis
-    stored = await redis.getdel(_refresh_key(jti))
-    if stored is None:
-        cached = await redis.get(_grace_key(jti))
-        if cached:
-            return TokenPair.model_validate_json(cached)
-        raise _SESSION_EXPIRED  # ya usado (fuera de la ventana), revocado o expirado
-    if (stored.decode() if isinstance(stored, bytes) else stored) != str(user_id):
-        raise _SESSION_EXPIRED
+    # La base se consulta ANTES de rotar: si falla, el token sigue sirviendo para reintentar
     user = await db.get(User, user_id)
     if user is None or not user.is_active or token_revoked(body.refresh_token, user.sessions_valid_after):
         raise _SESSION_EXPIRED
-    tokens = await _issue_tokens(redis, user_id)
-    await redis.set(_grace_key(jti), tokens.model_dump_json(), ex=REFRESH_REUSE_GRACE_SECONDS)
-    return tokens
+    redis: Redis = request.app.state.redis
+    nuevo, nuevo_jti = _nuevo_par(user_id)
+    vigente = await redis.eval(
+        _ROTAR,
+        3,
+        _refresh_key(jti),
+        _grace_key(jti),
+        _refresh_key(nuevo_jti),
+        str(user_id),
+        nuevo.refresh_expires_in,
+        nuevo.model_dump_json(),
+        REFRESH_REUSE_GRACE_SECONDS,
+    )
+    if vigente is None:
+        raise _SESSION_EXPIRED  # ya usado (fuera de la ventana), revocado o expirado
+    return TokenPair.model_validate_json(vigente)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

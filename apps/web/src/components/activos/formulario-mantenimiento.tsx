@@ -13,7 +13,6 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { api, fetcher } from "@/lib/api";
 import {
   type Actividad,
-  type ActivosPagina,
   baseActivos,
   type Contratista,
   ESTADO_ACTIVO,
@@ -29,6 +28,7 @@ import {
 import { fechaCorta, hoyBogota } from "@/lib/recaudos";
 
 import { Campo, FotosPendientes, subirEvidencia, textareaClase } from "./comunes";
+import { SelectorActivo } from "./selector-activo";
 
 type Resultado = "HECHO" | "NO_APLICA" | "PENDIENTE";
 interface RecForm {
@@ -63,7 +63,6 @@ export function MantenimientoSheet({
   const { tenant, user } = useTenant();
   const b = baseActivos(tenant.tenant_id);
   const fijo = actividad?.activo.id ?? novedad?.activo.id ?? activoId;
-  const { data: activos } = useSWR<ActivosPagina>(abierto && !fijo ? `${b}?page_size=100` : null, fetcher);
   const { data: contratistas } = useSWR<Contratista[]>(abierto ? `${b}/contratistas` : null, fetcher);
   const { data: plan } = useSWR<Plan>(abierto && actividad ? `${b}/planes/${actividad.plan.id}` : null, fetcher);
 
@@ -188,16 +187,7 @@ export function MantenimientoSheet({
 
         <div className="grid gap-3 px-4 sm:grid-cols-2">
           {!fijo && (
-            <Campo label="Activo" className="sm:col-span-2">
-              <select value={activo} onChange={(e) => setActivo(e.target.value)} className={campoClase()}>
-                <option value="">Seleccione…</option>
-                {activos?.items.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.codigo_interno} · {a.nombre}
-                  </option>
-                ))}
-              </select>
-            </Campo>
+            <SelectorActivo valor={activo} onCambio={setActivo} className="sm:col-span-2" />
           )}
           <Campo label="Tipo">
             <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoMantenimiento)} disabled={!!actividad} className={campoClase()}>
