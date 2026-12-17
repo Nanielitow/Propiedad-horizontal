@@ -7,6 +7,7 @@ import {
   Award,
   Check,
   ChevronDown,
+  FileSpreadsheet,
   FileText,
   Lightbulb,
   Loader2,
@@ -215,6 +216,13 @@ export function ComparisonDetail({ id }: { id: string }) {
               <ArrowLeft /> <span className="hidden sm:inline">Todas</span>
             </Link>
           </Button>
+          {data && !isRunning(data.status) && (
+            <Button variant="outline" asChild>
+              <a href={`/api/proxy${key}/exportar.xlsx`} download>
+                <FileSpreadsheet /> <span className="hidden sm:inline">Exportar a Excel</span>
+              </a>
+            </Button>
+          )}
           {data && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

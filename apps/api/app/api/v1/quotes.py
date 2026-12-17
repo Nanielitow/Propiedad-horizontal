@@ -2,17 +2,19 @@
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AdminCtx, DbSession, TenantContext
 from app.core.rate_limit import AI_JOBS_PER_DAY, enforce
-from app.models import Document, QuoteComparison, QuoteComparisonDocument
+from app.models import Document, QuoteComparison, QuoteComparisonDocument, Tenant
 from app.models.enums import DocumentStatus, JobStatus
 from app.schemas.quote import ComparisonCreate, ComparisonDocumentOut, ComparisonOut, ComparisonSummary
+from app.services.extraction import quotes_report
 from app.services.extraction.quotes import COMPARE_TASK
+from app.services.recaudos import exportar
 from app.workers.celery_app import celery_app
 
 router = APIRouter(prefix="/tenants/{tenant_id}/quote-comparisons", tags=["quotes"])
@@ -92,6 +94,71 @@ async def list_comparisons(
         )
         for c in comparisons
     ]
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+async def _para_excel(
+    db: AsyncSession, ctx: TenantContext, comparison_id: uuid.UUID | None = None
+) -> tuple[list[quotes_report.Comparacion], str]:
+    """Carga comparaciones con sus cotizaciones para exportar (todas, o una)."""
+    consulta = select(QuoteComparison).where(QuoteComparison.tenant_id == ctx.tenant_id)
+    if comparison_id is not None:
+        consulta = consulta.where(QuoteComparison.id == comparison_id)
+    comparisons = list(await db.scalars(consulta.order_by(QuoteComparison.created_at.desc()).limit(1000)))
+    if comparison_id is not None and not comparisons:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Comparación no encontrada")
+    cotizaciones: dict[uuid.UUID, list[quotes_report.Cotizacion]] = {c.id: [] for c in comparisons}
+    if comparisons:
+        for link, title in await db.execute(
+            select(QuoteComparisonDocument, Document.title)
+            .join(Document, Document.id == QuoteComparisonDocument.document_id)
+            .where(QuoteComparisonDocument.comparison_id.in_(list(cotizaciones)))
+            .order_by(Document.title)
+        ):
+            cotizaciones[link.comparison_id].append(
+                quotes_report.Cotizacion(
+                    documento=title,
+                    proveedor=link.provider_name,
+                    extraido=link.extracted,
+                    document_id=str(link.document_id),
+                )
+            )
+    nombre = await db.scalar(select(Tenant.name).where(Tenant.id == ctx.tenant_id)) or ""
+    return [
+        quotes_report.Comparacion(
+            titulo=c.title,
+            estado=c.status,
+            creada=c.created_at,
+            resultado=c.result or {},
+            cotizaciones=cotizaciones[c.id],
+        )
+        for c in comparisons
+    ], nombre
+
+
+def _xlsx(datos: bytes, nombre: str) -> Response:
+    return Response(
+        content=datos, media_type=XLSX, headers={"Content-Disposition": f'attachment; filename="{nombre}.xlsx"'}
+    )
+
+
+# Va antes de /{comparison_id} para que «exportar.xlsx» no se lea como un id
+@router.get("/exportar.xlsx")
+async def export_all(ctx: AdminCtx, db: DbSession) -> Response:
+    """Todas las comparaciones y sus cotizaciones en Excel."""
+    comparaciones, copropiedad = await _para_excel(db, ctx)
+    r = quotes_report.reporte_listado(comparaciones, copropiedad)
+    return _xlsx(await run_in_threadpool(exportar.a_excel, r), f"cotizaciones-{r.generado.date().isoformat()}")
+
+
+@router.get("/{comparison_id}/exportar.xlsx")
+async def export_one(comparison_id: uuid.UUID, ctx: AdminCtx, db: DbSession) -> Response:
+    """Una comparación: cuadro comparativo, análisis, alcance e ítems."""
+    comparaciones, copropiedad = await _para_excel(db, ctx, comparison_id)
+    r = quotes_report.reporte_comparacion(comparaciones[0], copropiedad)
+    return _xlsx(await run_in_threadpool(exportar.a_excel, r), f"comparacion-{r.desde.isoformat()}")
 
 
 @router.post("", response_model=ComparisonOut, status_code=status.HTTP_201_CREATED)

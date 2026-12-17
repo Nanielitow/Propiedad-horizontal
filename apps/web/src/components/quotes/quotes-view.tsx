@@ -1,12 +1,13 @@
 "use client";
 
-import { AlertCircle, ChevronRight, FileUp, ListChecks, Loader2, Lock, Scale, Sparkles } from "lucide-react";
+import { AlertCircle, ChevronRight, FileSpreadsheet, FileUp, ListChecks, Loader2, Lock, Scale, Sparkles } from "lucide-react";
 import Link from "next/link";
 import useSWR from "swr";
 
 import { UploadDialog } from "@/components/documents/upload-dialog";
 import { PageHeader } from "@/components/layout/page-header";
 import { useTenant } from "@/components/layout/tenant-context";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetcher } from "@/lib/api";
 import { formatDate } from "@/lib/labels";
@@ -51,6 +52,13 @@ export function QuotesView() {
               triggerLabel="Subir cotizaciones"
               triggerVariant="outline"
             />
+            {!!data?.length && (
+              <Button variant="outline" asChild>
+                <a href={`/api/proxy/tenants/${tenant.tenant_id}/quote-comparisons/exportar.xlsx`} download>
+                  <FileSpreadsheet /> Exportar a Excel
+                </a>
+              </Button>
+            )}
             <NewComparisonDialog onCreated={() => void mutate()} />
           </>
         }

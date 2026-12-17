@@ -158,6 +158,9 @@ def _hoja_tabla(wb: Workbook, t: Tabla, r: Reporte, usados: set[str]) -> None:
     for j, col in enumerate(t.columnas, start=1):
         largo = max([len(col.titulo)] + [len(texto_celda(f[j - 1], col)) for f in t.filas[:500]])
         ws.column_dimensions[get_column_letter(j)].width = min(max(largo + 3, 10), 60)
+        if largo > 57 and col.tipo == "texto":  # texto largo (análisis, notas): ajustar en la celda
+            for i in range(fila0 + 1, fila0 + len(t.filas) + 1):
+                ws.cell(row=i, column=j).alignment = Alignment(wrap_text=True, vertical="top")
 
 
 def a_excel(r: Reporte) -> bytes:
