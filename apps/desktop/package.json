@@ -1,7 +1,7 @@
 {
   "name": "ph-gestion-escritorio",
   "productName": "PH Gestión",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "PH Gestión para Windows: la plataforma de administración de propiedad horizontal en su propia ventana",
   "author": "PH Gestión",
   "license": "UNLICENSED",
@@ -24,10 +24,23 @@
     "appId": "app.propiedadhorizontal.escritorio",
     "productName": "PH Gestión",
     "artifactName": "PH-Gestion-Setup.${ext}",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["src/**/*", "package.json"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.png"
     },
     "nsis": {
@@ -41,6 +54,14 @@
     "publish": {
       "provider": "generic",
       "url": "https://github.com/Nanielitow/Propiedad-horizontal/releases/latest/download"
-    }
+    },
+    "protocols": [
+      {
+        "name": "PH Gestión",
+        "schemes": [
+          "phgestion"
+        ]
+      }
+    ]
   }
 }

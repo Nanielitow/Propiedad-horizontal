@@ -47,14 +47,33 @@ function abrirFuera(url) {
   }
 }
 
+// --- Enlaces phgestion:// («Abrir en la app» desde el navegador) ---------------------------------------------------
+// El personal usa la plataforma solo desde la app; si abre un enlace en el navegador (p. ej. desde un correo), la web
+// le ofrece phgestion://abrir?ruta=/los-pinos/deadlines y Windows lo entrega aquí. Solo se aceptan rutas internas.
+
+const PROTOCOLO = "phgestion";
+
+function rutaDesdeArgumentos(argv) {
+  const enlace = argv.find((a) => a.startsWith(`${PROTOCOLO}://`));
+  if (!enlace) return null;
+  try {
+    const ruta = new URL(enlace).searchParams.get("ruta") || "/";
+    return ruta.startsWith("/") && !ruta.startsWith("//") ? ruta : "/";
+  } catch {
+    return "/";
+  }
+}
+
 // --- Una sola instancia: abrir el acceso directo otra vez trae la ventana existente al frente -----------------------
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_e, argv) => {
     const v = ventanaPrincipal;
     if (!v) return;
+    const ruta = rutaDesdeArgumentos(argv);
+    if (ruta) v.loadURL(new URL(ruta, APP_URL).href);
     if (v.isMinimized()) v.restore();
     v.focus();
   });
@@ -164,7 +183,8 @@ function crearVentana() {
     if (cmd === "browser-forward" && v.webContents.navigationHistory.canGoForward()) v.webContents.navigationHistory.goForward();
   });
 
-  v.loadURL(APP_URL.href);
+  const ruta = rutaDesdeArgumentos(process.argv);
+  v.loadURL(ruta ? new URL(ruta, APP_URL).href : APP_URL.href);
   return v;
 }
 
@@ -270,6 +290,8 @@ function buscarActualizaciones(manual = false) {
 app.whenReady().then(() => {
   // Windows agrupa ventanas y notificaciones por este identificador (debe coincidir con build.appId)
   app.setAppUserModelId("app.propiedadhorizontal.escritorio");
+  // El instalador ya registra phgestion:// (build.protocols); esto lo repara si alguien lo cambió en Windows
+  if (app.isPackaged) app.setAsDefaultProtocolClient(PROTOCOLO);
   // Sin la marca "Electron" en el agente de usuario: Google rechaza iniciar sesión desde navegadores "incrustados"
   session.defaultSession.setUserAgent(session.defaultSession.getUserAgent().replace(/\s(Electron|ph-gestion-escritorio|PH Gestión)\/\S+/g, ""));
   // La plataforma reconoce la app por esta cabecera (p. ej. para abrir directo en «Iniciar sesión»). Solo se envía a

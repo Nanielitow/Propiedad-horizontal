@@ -13,8 +13,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import { SoloNavegador } from "@/components/escritorio/solo-navegador";
 import { Button } from "@/components/ui/button";
+import { DESCARGA_WINDOWS } from "@/lib/escritorio";
 
 // Página pública de presentación. Además de explicar el producto, es la "página principal de la app" que exige Google
 // para verificar la marca de la pantalla de permisos: debe ser pública, decir qué hace la app, explicar el uso de los
@@ -70,9 +70,14 @@ export function Landing() {
             </div>
             <span className="font-semibold tracking-tight text-white">PH Gestión</span>
           </div>
-          <Button asChild size="lg" className="bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
-            <Link href="/login">Iniciar sesión</Link>
-          </Button>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <Button asChild size="lg" variant="ghost" className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-white">
+              <Link href="/login">Portal de residentes</Link>
+            </Button>
+            <Button asChild size="lg" className="hidden bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90 sm:inline-flex">
+              <Link href="/descargar">Descargar</Link>
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -84,28 +89,34 @@ export function Landing() {
               La administración de su edificio o conjunto, en una sola plataforma.
             </h1>
             <p className="mt-4 max-w-2xl text-sidebar-muted">
-              PH Gestión es una aplicación web para administradores, consejos de administración, contadores y residentes de
-              copropiedades en Colombia. Reúne los documentos, la cartera, las asambleas, el mantenimiento y el portal del
-              residente, con un asistente de inteligencia artificial que responde citando los documentos oficiales.
+              PH Gestión es un programa para Windows para administradores, consejos de administración, contadores y personal
+              de copropiedades en Colombia. Reúne los documentos, la cartera, las asambleas y el mantenimiento, con un
+              asistente de inteligencia artificial que responde citando los documentos oficiales. Los residentes tienen su
+              propio portal desde el celular.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-10 bg-sidebar-primary px-4 text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
-                <Link href="/login">Iniciar sesión</Link>
+                <a href={DESCARGA_WINDOWS}>
+                  <Download className="size-4" />
+                  Descargar para Windows
+                </a>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-10 border-sidebar-border bg-transparent px-4 text-white hover:bg-sidebar-accent hover:text-white">
                 <a href={WHATSAPP_DEMO} target="_blank" rel="noopener noreferrer">
                   Solicitar una demostración
                 </a>
               </Button>
-              <SoloNavegador>
-                <Button asChild size="lg" variant="ghost" className="h-10 px-4 text-sidebar-foreground hover:bg-sidebar-accent hover:text-white">
-                  <Link href="/descargar">
-                    <Download className="size-4" />
-                    Descargar para Windows
-                  </Link>
-                </Button>
-              </SoloNavegador>
             </div>
+            <p className="mt-4 text-sm text-sidebar-muted">
+              Windows 10 u 11 ·{" "}
+              <Link href="/descargar" className="font-medium text-white underline-offset-4 hover:underline">
+                Cómo instalarlo
+              </Link>{" "}
+              · ¿Es residente?{" "}
+              <Link href="/login" className="font-medium text-white underline-offset-4 hover:underline">
+                Entre a su portal
+              </Link>
+            </p>
           </div>
         </section>
 
@@ -189,16 +200,14 @@ export function Landing() {
           <Link href="/privacidad" className="hover:text-foreground">
             Política de privacidad
           </Link>
-          <SoloNavegador>
-            <Link href="/descargar" className="hover:text-foreground">
-              App para Windows
-            </Link>
-          </SoloNavegador>
+          <Link href="/descargar" className="hover:text-foreground">
+            Descargar para Windows
+          </Link>
           <a href={`mailto:${CORREO}`} className="hover:text-foreground">
             Contacto
           </a>
           <Link href="/login" className="hover:text-foreground">
-            Iniciar sesión
+            Portal de residentes
           </Link>
         </nav>
       </footer>

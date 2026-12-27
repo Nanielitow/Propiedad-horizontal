@@ -4,6 +4,7 @@ import { Building2, FlaskConical, Menu } from "lucide-react";
 import { useState } from "react";
 
 import { AceptarPolitica } from "@/components/auth/aceptar-politica";
+import { GuardiaNavegador } from "@/components/escritorio/guardia-navegador";
 import { PdfPanel } from "@/components/pdf-viewer/pdf-panel";
 import { PdfViewerProvider } from "@/components/pdf-viewer/viewer-context";
 import { Button } from "@/components/ui/button";
@@ -58,7 +59,11 @@ export function AppShell({ user, memberships, current, children }: Props) {
             </header>
 
             <div className="flex min-h-0 flex-1">
-              <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">{children}</main>
+              <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+                <GuardiaNavegador role={current.role} tenantSlug={current.tenant_slug}>
+                  {children}
+                </GuardiaNavegador>
+              </main>
               <PdfPanel />
             </div>
           </div>

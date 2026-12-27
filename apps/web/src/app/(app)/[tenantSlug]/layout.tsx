@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { REFRESH_COOKIE } from "@/lib/config";
+import { CABECERA_ESCRITORIO, permitidoEnNavegador, rutaUsarLaApp } from "@/lib/escritorio";
 import { getMe } from "@/lib/server-api";
 
 export default async function TenantLayout({
@@ -26,6 +27,14 @@ export default async function TenantLayout({
   const membership = me.memberships.find((m) => m.tenant_slug === tenantSlug);
   // Copropiedad a la que el usuario no pertenece: igual que la API, no se revela si existe
   if (!membership) notFound();
+
+  // El personal usa la plataforma solo desde la app de Windows (ver lib/escritorio.ts). Esto cubre la primera carga;
+  // las navegaciones dentro de la copropiedad (que no vuelven a ejecutar el layout) las cubre GuardiaNavegador.
+  const h = await headers();
+  if (!h.get(CABECERA_ESCRITORIO)) {
+    const ruta = h.get("x-ruta") ?? `/${tenantSlug}`;
+    if (!permitidoEnNavegador(membership.role, ruta, tenantSlug)) redirect(rutaUsarLaApp(ruta));
+  }
 
   return (
     <AppShell user={me.user} memberships={me.memberships} current={membership}>

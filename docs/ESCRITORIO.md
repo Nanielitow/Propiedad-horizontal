@@ -17,6 +17,36 @@ Por qué así y no una app que funcione sin internet:
 La página web es el punto de descarga: **/descargar** (enlazada desde la portada y desde el menú del usuario). Dentro de
 la app esos enlaces se ocultan, y la portada comercial se salta (abre directo en «Iniciar sesión»).
 
+## Solo en la app (desde la versión 1.1.0)
+
+Decisión de producto del 2026-12-27: **el equipo de la copropiedad usa la plataforma solo desde la app de Windows**. La
+web pública queda como página de información y descarga.
+
+| Quién | Navegador / celular | App de Windows |
+|---|---|---|
+| Visitante sin sesión | Portada, /descargar, /privacidad, /login (para residentes) | Abre directo en «Iniciar sesión» |
+| Administración, contabilidad, recepción, consejo | Pantalla «Abra PH Gestión en la app de Windows» (/usar-la-app) | Todo |
+| Mantenimiento (técnico) | Solo el QR del equipo, la hoja del activo y «Mi trabajo» | Todo |
+| Residente | Todo su portal (estado de cuenta, PQRS, reservas, circulares) | Todo |
+| Dueño de la plataforma (/plataforma, /mis-copropiedades) | /usar-la-app | Todo |
+
+Cómo se aplica (`apps/web/src/lib/escritorio.ts` → `permitidoEnNavegador`):
+
+1. **Primera carga:** el layout de la copropiedad (y /mis-copropiedades, /plataforma) mira la cabecera
+   `X-PH-Escritorio`, que la app envía en cada solicitud a la plataforma. Sin ella, y si el rol no puede usar esa ruta
+   en el navegador, redirige a `/usar-la-app?ruta=…`.
+2. **Navegación dentro de la copropiedad:** Next.js no vuelve a ejecutar el layout al cambiar de página, así que
+   `GuardiaNavegador` (en el AppShell) revisa cada cambio de ruta con `window.phEscritorio` (lo pone el preload).
+
+/usar-la-app ofrece **«Abrir en la app»** (`phgestion://abrir?ruta=/los-pinos/deadlines`: la app instalada registra ese
+esquema y abre la misma página) y «Descargar para Windows». Si la persona también es residente en otra copropiedad, le
+enlaza su portal. Las invitaciones, la recuperación de contraseña y la activación de cuenta siguen funcionando en el
+navegador.
+
+**Es una regla de uso, no una barrera de seguridad.** Alguien con conocimientos podría enviar la cabecera desde su
+navegador. Lo que protege los datos sigue siendo lo de siempre: sesión, roles, verificación en dos pasos y RLS en la
+base de datos.
+
 ## Cómo se comporta
 
 | Situación | Qué hace la app |
@@ -27,6 +57,7 @@ la app esos enlaces se ocultan, y la portada comercial se salta (abre directo en
 | Descargas (Excel, PDF, manual) | Pregunta dónde guardar (empieza en «Descargas») y luego muestra el archivo en su carpeta |
 | Sin internet o servidor caído | Pantalla «No hay conexión» con reintento automático cada 15 s y al volver la red |
 | Abrir el acceso directo con la app ya abierta | Trae la ventana existente al frente |
+| Enlace phgestion:// desde el navegador | Abre la app (o la trae al frente) en esa página; solo acepta rutas internas |
 | Menú | Oculto; aparece con la tecla **Alt** (Recargar, zoom, Manual, Buscar actualizaciones, Acerca de) |
 
 Seguridad: la página no tiene acceso a Node ni a archivos del computador (`contextIsolation`, `sandbox`, sin

@@ -113,7 +113,7 @@ Guía completa, desde comprar el dominio hasta pasar a uso real: **[docs/DEPLOY.
 
 ### App para Windows
 
-**PH Gestión para Windows** (`apps/desktop`, Electron) abre la plataforma en su propia ventana: ícono en el escritorio, sesión recordada, «Guardar como» en las descargas, pantalla de «sin conexión» con reintento y **actualizaciones automáticas** desde GitHub Releases. No duplica el código: cada despliegue web llega solo a la app. Se descarga desde la página **/descargar**. Detalles y cómo publicar versiones: **[docs/ESCRITORIO.md](docs/ESCRITORIO.md)**.
+**PH Gestión para Windows** (`apps/desktop`, Electron) es la forma de trabajar del equipo de la copropiedad: en el navegador solo quedan la portada con la descarga, el portal de residentes y lo que el técnico hace con el celular (QR y «Mi trabajo»). Abre la plataforma en su propia ventana: ícono en el escritorio, sesión recordada, «Guardar como» en las descargas, pantalla de «sin conexión» con reintento y **actualizaciones automáticas** desde GitHub Releases. No duplica el código: cada despliegue web llega solo a la app. Se descarga desde la página **/descargar**. Detalles y cómo publicar versiones: **[docs/ESCRITORIO.md](docs/ESCRITORIO.md)**.
 
 ---
 

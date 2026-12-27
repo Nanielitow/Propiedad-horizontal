@@ -35,7 +35,7 @@ export default function Page() {
             <span className="font-semibold tracking-tight text-white">PH Gestión</span>
           </Link>
           <Button asChild size="lg" variant="ghost" className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-white">
-            <Link href="/login">Iniciar sesión</Link>
+            <Link href="/login">Portal de residentes</Link>
           </Button>
         </div>
       </header>
@@ -46,8 +46,8 @@ export default function Page() {
             <p className="text-sm font-medium text-sidebar-muted">Aplicación de escritorio</p>
             <h1 className="mt-3 max-w-2xl text-3xl leading-tight font-semibold text-white sm:text-4xl">PH Gestión para Windows</h1>
             <p className="mt-4 max-w-2xl text-sidebar-muted">
-              La misma plataforma que usa en el navegador, instalada en su computador. Ideal para la administración, la
-              contabilidad y la recepción, que la tienen abierta todo el día.
+              El programa con el que trabaja el equipo de la copropiedad: administración, contabilidad, recepción, consejo y
+              mantenimiento. Se instala en un minuto y se entra con el correo y la contraseña de siempre.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Button asChild size="lg" className="h-11 bg-sidebar-primary px-5 text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
@@ -89,12 +89,13 @@ export default function Page() {
           <div className="mt-12 flex gap-3 rounded-lg border bg-muted/40 p-5 text-sm">
             <Globe className="mt-0.5 size-4.5 shrink-0 text-primary" />
             <p className="text-muted-foreground">
-              <span className="font-medium text-foreground">¿Usa Mac, celular o un computador ajeno?</span> No necesita instalar
-              nada: entre desde el navegador en{" "}
+              <span className="font-medium text-foreground">¿Es residente?</span> No necesita instalar nada: su estado de
+              cuenta, PQRS, reservas y circulares están en el{" "}
               <Link href="/login" className="font-medium text-primary underline-offset-4 hover:underline">
-                app.propiedadhorizontal.app
+                portal de residentes
               </Link>
-              . Es exactamente la misma plataforma.
+              , desde el celular o cualquier navegador. Los técnicos de mantenimiento también pueden usar el celular para
+              escanear el código QR de los equipos y ver «Mi trabajo».
             </p>
           </div>
         </section>
