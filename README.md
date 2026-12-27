@@ -111,6 +111,10 @@ La aplicación se despliega en **un VPS con Docker** (unos 5–7 USD al mes):
 
 Guía completa, desde comprar el dominio hasta pasar a uso real: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
+### App para Windows
+
+**PH Gestión para Windows** (`apps/desktop`, Electron) abre la plataforma en su propia ventana: ícono en el escritorio, sesión recordada, «Guardar como» en las descargas, pantalla de «sin conexión» con reintento y **actualizaciones automáticas** desde GitHub Releases. No duplica el código: cada despliegue web llega solo a la app. Se descarga desde la página **/descargar**. Detalles y cómo publicar versiones: **[docs/ESCRITORIO.md](docs/ESCRITORIO.md)**.
+
 ---
 
 ## Arquitectura
@@ -291,6 +295,7 @@ apps/
     app/services/      ingestion · retrieval · extraction · llm · storage · notifications · recaudos
     app/workers/       Tareas de Celery y programación diaria
     tests/             Unitarios e integración (RLS)
+  desktop/             App de Windows (Electron): abre la plataforma en su propia ventana
   web/                 Next.js
     src/app/api/       BFF: login, logout, renovación y proxy hacia la API
     src/components/    chat · documents · deadlines · quotes · minutes · recaudos · pdf-viewer · layout

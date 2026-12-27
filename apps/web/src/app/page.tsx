@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { Landing } from "@/components/landing/landing";
@@ -14,6 +14,8 @@ export default async function Home() {
   if (me?.user.is_platform_admin) redirect("/plataforma");
   if (me) redirect("/sin-acceso");
   if ((await cookies()).get(REFRESH_COOKIE)) redirect("/api/auth/refresh?next=/");
+  // La app de escritorio va directo a iniciar sesión: quien la instaló ya conoce el producto
+  if ((await headers()).get("x-ph-escritorio")) redirect("/login");
   // Sin sesión: página pública de presentación (también es la «página principal» que revisa Google)
   return <Landing />;
 }

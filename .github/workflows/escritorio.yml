@@ -1,0 +1,66 @@
+name: App de escritorio (Windows)
+
+# Se publica una versión nueva subiendo una etiqueta que coincide con apps/desktop/package.json:
+#   git tag escritorio-v1.0.0 && git push origin escritorio-v1.0.0
+# El instalador queda en GitHub Releases con nombre fijo (PH-Gestion-Setup.exe), así que el enlace
+# .../releases/latest/download/PH-Gestion-Setup.exe de la página /descargar siempre da la última versión,
+# y las apps ya instaladas encuentran la actualización en el mismo lugar (latest.yml).
+on:
+  push:
+    tags: ["escritorio-v*"]
+  pull_request:
+    paths: ["apps/desktop/**", ".github/workflows/escritorio.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Instalador de Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Versión de la etiqueta = versión del programa
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          esperada="escritorio-v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$esperada" ]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con package.json ($esperada)"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Compilar el instalador
+        run: npx electron-builder --win --publish never
+
+      - name: Publicar la versión
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#escritorio-v}"
+          gh release create "$GITHUB_REF_NAME" \
+            dist/PH-Gestion-Setup.exe dist/PH-Gestion-Setup.exe.blockmap dist/latest.yml \
+            --title "PH Gestión para Windows $version" \
+            --notes "Instalador de PH Gestión para Windows $version. Las apps ya instaladas se actualizan solas." \
+            --latest
+
+      - name: Guardar el instalador (pruebas en pull requests)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PH-Gestion-Setup
+          path: apps/desktop/dist/PH-Gestion-Setup.exe
+          retention-days: 7

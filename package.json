@@ -22,6 +22,9 @@
     "web:dev": "npm --prefix apps/web run dev",
     "lint": "docker compose exec api ruff check app tests alembic && docker compose exec api ruff format --check app tests alembic",
     "test:web": "npm --prefix apps/web run typecheck",
-    "mail": "echo Bandeja de correo de desarrollo: http://localhost:8025"
+    "mail": "echo Bandeja de correo de desarrollo: http://localhost:8025",
+    "desktop:install": "npm --prefix apps/desktop install",
+    "desktop:start": "npm --prefix apps/desktop start",
+    "desktop:dist": "npm --prefix apps/desktop run dist"
   }
 }

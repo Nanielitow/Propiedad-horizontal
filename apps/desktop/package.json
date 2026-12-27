@@ -1,0 +1,46 @@
+{
+  "name": "ph-gestion-escritorio",
+  "productName": "PH Gestión",
+  "version": "1.0.0",
+  "description": "PH Gestión para Windows: la plataforma de administración de propiedad horizontal en su propia ventana",
+  "author": "PH Gestión",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "local": "electron . --url=http://localhost:3000",
+    "icono": "electron scripts/icono.js",
+    "dist": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "app.propiedadhorizontal.escritorio",
+    "productName": "PH Gestión",
+    "artifactName": "PH-Gestion-Setup.${ext}",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "PH Gestión",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/Nanielitow/Propiedad-horizontal/releases/latest/download"
+    }
+  }
+}

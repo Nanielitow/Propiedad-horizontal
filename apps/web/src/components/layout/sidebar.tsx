@@ -37,6 +37,7 @@ import {
   Wallet,
   KeyRound,
   BookOpen,
+  MonitorDown,
   ShieldCheck,
   UserCog,
   type LucideIcon,
@@ -48,6 +49,7 @@ import { useState } from "react";
 import { CambiarClaveDialog } from "@/components/auth/cambiar-clave-dialog";
 import { DosPasosDialog } from "@/components/auth/dos-pasos";
 import { administradas } from "@/lib/destino";
+import { useEsEscritorio } from "@/components/escritorio/solo-navegador";
 
 import {
   DropdownMenu,
@@ -182,6 +184,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     ...(isAdmin ? [USUARIOS_ITEM] : []),
   ];
   const [cambiarClave, setCambiarClave] = useState(false);
+  const esEscritorio = useEsEscritorio();
   const [dosPasos, setDosPasos] = useState(false);
   const cartera = CARTERA_NAV.filter((i) => puedeCartera(tenant.role, i.permiso));
   const residente = tenant.role === "RESIDENTE";
@@ -443,6 +446,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   Manual de usuario
                 </a>
               </DropdownMenuItem>
+              {esEscritorio === false && (
+                <DropdownMenuItem asChild>
+                  <Link href="/descargar" onClick={onNavigate}>
+                    <MonitorDown className="size-4" />
+                    App para Windows
+                  </Link>
+                </DropdownMenuItem>
+              )}
               {user.is_platform_admin && (
                 <DropdownMenuItem asChild>
                   <Link href="/plataforma" onClick={onNavigate}>

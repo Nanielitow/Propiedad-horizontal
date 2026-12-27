@@ -1,6 +1,7 @@
 import {
   Building2,
   CalendarClock,
+  Download,
   FileSearch,
   FolderInput,
   Gavel,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { SoloNavegador } from "@/components/escritorio/solo-navegador";
 import { Button } from "@/components/ui/button";
 
 // Página pública de presentación. Además de explicar el producto, es la "página principal de la app" que exige Google
@@ -95,6 +97,14 @@ export function Landing() {
                   Solicitar una demostración
                 </a>
               </Button>
+              <SoloNavegador>
+                <Button asChild size="lg" variant="ghost" className="h-10 px-4 text-sidebar-foreground hover:bg-sidebar-accent hover:text-white">
+                  <Link href="/descargar">
+                    <Download className="size-4" />
+                    Descargar para Windows
+                  </Link>
+                </Button>
+              </SoloNavegador>
             </div>
           </div>
         </section>
@@ -179,6 +189,11 @@ export function Landing() {
           <Link href="/privacidad" className="hover:text-foreground">
             Política de privacidad
           </Link>
+          <SoloNavegador>
+            <Link href="/descargar" className="hover:text-foreground">
+              App para Windows
+            </Link>
+          </SoloNavegador>
           <a href={`mailto:${CORREO}`} className="hover:text-foreground">
             Contacto
           </a>
